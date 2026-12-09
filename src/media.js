@@ -1,5 +1,5 @@
 // Embedded by apply-kikibuddy-video.py; all sources stay lazy until selected.
-const kikiWebmSources = {"video/loops/hero-loop.mp4":"video/loops/hero-loop.webm","video/brand-preview.mp4":"video/brand-preview.webm"};
+const kikiWebmSources = {"video/loops/hero-loop.mp4":"video/loops/hero-loop.webm","video/brand-preview.mp4":"video/brand-preview.webm","video/loops/product-01-paw-balm-loop.mp4":"video/loops/product-01-paw-balm-loop.webm","video/loops/product-02-ear-rinse-loop.mp4":"video/loops/product-02-ear-rinse-loop.webm","video/loops/product-03-odor-spray-loop.mp4":"video/loops/product-03-odor-spray-loop.webm","video/loops/product-04-dental-spray-loop.mp4":"video/loops/product-04-dental-spray-loop.webm","video/loops/product-05-shampoo-loop.mp4":"video/loops/product-05-shampoo-loop.webm","video/loops/concept-cat-bed-loop.mp4":"video/loops/concept-cat-bed-loop.webm","video/loops/concept-ceramic-bowls-loop.mp4":"video/loops/concept-ceramic-bowls-loop.webm","video/loops/concept-cat-teaser-set-loop.mp4":"video/loops/concept-cat-teaser-set-loop.webm","video/loops/concept-dog-leash-set-loop.mp4":"video/loops/concept-dog-leash-set-loop.webm","video/loops/concept-pet-grooming-set-loop.mp4":"video/loops/concept-pet-grooming-set-loop.webm","video/loops/concept-dog-frisbee-loop.mp4":"video/loops/concept-dog-frisbee-loop.webm","video/loops/concept-freeze-dried-treats-loop.mp4":"video/loops/concept-freeze-dried-treats-loop.webm","video/loops/concept-pet-blanket-loop.mp4":"video/loops/concept-pet-blanket-loop.webm","video/loops/paw-balm-closeup-loop.mp4":"video/loops/paw-balm-closeup-loop.webm","video/loops/shampoo-use-loop.mp4":"video/loops/shampoo-use-loop.webm","video/loops/family-lineup-loop.mp4":"video/loops/family-lineup-loop.webm","video/loops/story-warm-loop.mp4":"video/loops/story-warm-loop.webm"};
 function kikiVideo(poster, src, mode = 'auto', label = '', id = '', rate = 1, webm = null) {
   const safe = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   return `<div class="video-media" data-mode="${mode}"><video ${id ? `id="${id}"` : ''} muted ${mode === 'film' ? '' : 'loop'} playsinline preload="none" data-poster="${safe(poster)}" data-src="${safe(src)}" ${webm ? `data-webm="${safe(webm)}"` : ''} data-rate="${rate}" aria-label="${safe(label)}" disablepictureinpicture></video><button type="button" class="video-button" data-video-button aria-pressed="false"><span class="video-button-icon" aria-hidden="true">▶</span><span class="video-button-label">播放影像 / Play</span></button></div>`;
@@ -18,12 +18,14 @@ function createKikiMedia() {
   const labels = state => {
     const zh = document.documentElement.lang.startsWith('zh');
     const playing = selected.has(state) && (!state.video.paused || state.pending);
+    state.button.hidden = state.failed;
     state.button.setAttribute('aria-pressed', String(playing));
     state.button.querySelector('.video-button-icon').textContent = playing ? 'Ⅱ' : '▶';
     const seconds = state.video.dataset.duration || '75';
     const text = state.mode === 'film' ? (zh ? `播放品牌短片 · ${seconds} 秒` : `Play the film · ${seconds} sec`) : playing ? (zh ? '暂停影像' : 'Pause video') : (zh ? '播放影像' : 'Play video');
     state.button.querySelector('.video-button-label').textContent = text;
-    state.button.setAttribute('aria-label', `${text}${state.video.getAttribute('aria-label') ? ' · ' + state.video.getAttribute('aria-label') : ''}`);
+    state.button.setAttribute('aria-label', `${text}${state.label ? ' · ' + state.label : ''}`);
+    state.button.classList.toggle('is-playing', playing);
   };
   const pause = (state, reset = false) => {
     state.video.pause();
@@ -70,7 +72,7 @@ function createKikiMedia() {
     schedule();
   };
   function reconcile() {
-    const candidates = [...states.values()].filter(wants).sort((a, b) => distance(a) - distance(b));
+    const candidates = [...states.values()].filter(wants).sort((a, b) => Number(b.intent) - Number(a.intent) || distance(a) - distance(b));
     selected = new Set(candidates.slice(0, 2));
     // Pause every loser before starting a winner, including pending play promises.
     for (const state of states.values()) if (!selected.has(state)) pause(state);
@@ -134,6 +136,7 @@ function createKikiMedia() {
       state.manualPaused = stop;
       state.blocked = false;
       wrapper.classList.remove('needs-play');
+      wrapper.classList.toggle('is-manually-paused', stop);
       if (state.mode === 'film' && !stop) {
         video.controls = true;
         wrapper.closest('.scene-band').classList.add('is-film-started');
@@ -148,7 +151,7 @@ function createKikiMedia() {
       if (!touchStart || event.target.closest('button')) return;
       const moved = Math.hypot(event.clientX - touchStart.x, event.clientY - touchStart.y);
       touchStart = null;
-      if (state.mode === 'card' && moved < 10) button.click();
+      if (state.mode === 'card' && moved < 10 && !event.target.closest('button, a, input, select, textarea')) button.click();
     });
     interaction.addEventListener('pointercancel', () => { touchStart = null; });
     interaction.addEventListener('pointerenter', event => {
@@ -167,6 +170,7 @@ function createKikiMedia() {
     });
     video.addEventListener('playing', () => {
       if (!selected.has(state) || !wants(state)) { pause(state); return; }
+      wrapper.classList.remove('is-manually-paused');
       wrapper.classList.add('is-playing', 'is-ready');
       labels(state);
     });

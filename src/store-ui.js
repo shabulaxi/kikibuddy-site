@@ -5,8 +5,8 @@ export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => 
 export const localized = (item, field, lang) => item[`${field}_${lang}`];
 export const ui = lang => strings[lang === 'en' ? 'en' : 'zh'];
 const strings = {
-  zh: { pricePending: '价格待定', soon: '即将上线', buy: '立即购买', view: '了解产品', care: '护理系列', collection: '全部系列', story: '品牌故事', faq: '常见问题', usage: '使用方法', specs: '产品规格', notes: '注意事项', related: '继续，照顾它的日常。', reviews: '它们的日常，你的声音。', empty: '还没有评价。期待你和它的第一份分享。', write: '写评价', count: '条评价', photo: '查看评价照片', close: '关闭照片', label: '请按产品标签说明使用。', labelNotes: '使用前请阅读产品标签。', rituals: '成套的照顾', includes: '组合包含', rights: '保留所有权利。', footerNote: '为和它一起生活的人而做。', support: '联系我们', back: '返回护理系列', policies: '购物须知' },
-  en: { pricePending: 'Price to be confirmed', soon: 'Coming soon', buy: 'Buy now', view: 'View product', care: 'Care series', collection: 'The collection', story: 'Our story', faq: 'FAQ', usage: 'How to use', specs: 'Specifications', notes: 'Care notes', related: 'A little more everyday care.', reviews: 'Their everyday. Your words.', empty: 'No reviews yet. We look forward to your first story together.', write: 'Write a review', count: 'reviews', photo: 'View review photo', close: 'Close photo', label: 'Please follow the directions on the product label.', labelNotes: 'Read the product label before use.', rituals: 'The ritual sets', includes: 'In this set', rights: 'All rights reserved.', footerNote: 'Made for life with them.', support: 'Contact us', back: 'Back to care series', policies: 'Customer care' }
+  zh: { pricePending: '价格待定', inquire: '咨询购买', buy: '立即购买', view: '了解产品', viewConcept: '了解概念产品', care: '护理系列', collection: '全部系列', story: '品牌故事', faq: '常见问题', usage: '使用方法', specs: '产品规格', notes: '注意事项', related: '继续，照顾它的日常。', reviews: '它们的日常，你的声音。', empty: '还没有评价。期待你和它的第一份分享。', write: '写评价', count: '条评价', photo: '查看评价照片', close: '关闭照片', label: '请按产品标签说明使用。', labelNotes: '使用前请阅读产品标签。', rituals: '成套的照顾', includes: '组合包含', rights: '保留所有权利。', footerNote: '为和它一起生活的人而做。', support: '联系我们', back: '返回护理系列', policies: '购物须知', menuOpen: '展开导航', menuClose: '收起导航' },
+  en: { pricePending: 'Price to be confirmed', inquire: 'Inquire to buy', buy: 'Buy now', view: 'View product', viewConcept: 'View concept', care: 'Care series', collection: 'The collection', story: 'Our story', faq: 'FAQ', usage: 'How to use', specs: 'Specifications', notes: 'Care notes', related: 'A little more everyday care.', reviews: 'Their everyday. Your words.', empty: 'No reviews yet. We look forward to your first story together.', write: 'Write a review', count: 'reviews', photo: 'View review photo', close: 'Close photo', label: 'Please follow the directions on the product label.', labelNotes: 'Read the product label before use.', rituals: 'The ritual sets', includes: 'In this set', rights: 'All rights reserved.', footerNote: 'Made for life with them.', support: 'Contact us', back: 'Back to care series', policies: 'Customer care', menuOpen: 'Open navigation', menuClose: 'Close navigation' }
 };
 
 export function getLanguage() {
@@ -32,14 +32,23 @@ function safeUrl(value, relative = false) {
 }
 export function renderPurchase(item, lang) {
   const url = safeUrl(item.buyUrl);
-  return url ? `<a class="purchase-control" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${ui(lang).buy}</a>` : `<button type="button" class="purchase-control" disabled>${ui(lang).soon}</button>`;
+  if (validPrice(item.price) && url) return `<a class="purchase-control" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${ui(lang).buy}</a>`;
+  const slug = typeof item.slug === 'string' && item.slug ? `?inquiryProduct=${encodeURIComponent(item.slug)}` : '';
+  return `<a class="purchase-control" href="/${slug}#inquiry">${ui(lang).inquire}</a>`;
 }
 
 export function productVideo(product, lang, mode = 'auto', poster = product.image) {
+  if (!product.video_mp4 && !product.video_webm) return `<div class="video-media video-media--poster" data-mode="poster"><img src="${escapeHtml(poster)}" alt="${escapeHtml(localized(product, 'name', lang))}" loading="lazy" decoding="async"></div>`;
   return kikiVideo(poster, product.video_mp4, mode, localized(product, 'name', lang), '', 1, product.video_webm);
 }
 export function renderProductCard(product, lang) {
-  return `<article class="product-card"><div class="product-card-image">${productVideo(product, lang, 'card')}<span class="product-tag">KIKIBUDDY CARE</span></div><div class="product-body"><span class="kicker">KIKIBUDDY CARE</span><h3>${escapeHtml(localized(product, 'name', lang))}<small>${escapeHtml(product.name_en)}</small></h3><p>${escapeHtml(localized(product, 'tagline', lang))}</p><div class="card-foot"><span class="card-price">${renderPrice(product, lang)}</span><a href="/product/${product.slug}">${ui(lang).view} ↗</a></div></div></article>`;
+  const category = escapeHtml(product.category?.[lang] || ui(lang).care);
+  return `<article class="product-card" data-category="${escapeHtml(product.category?.key || '')}"><div class="product-card-image">${productVideo(product, lang, 'card')}<span class="product-tag">KIKIBUDDY CARE</span></div><div class="product-body"><span class="kicker">${category}</span><h3>${escapeHtml(localized(product, 'name', lang))}<small>${escapeHtml(product.name_en)}</small></h3><p>${escapeHtml(localized(product, 'tagline', lang))}</p><div class="card-foot"><span class="card-price">${renderPrice(product, lang)}</span><a href="/product/${encodeURIComponent(product.slug)}">${ui(lang).view} ↗</a></div><div class="product-card-actions">${renderPurchase(product, lang)}</div></div></article>`;
+}
+export function renderConceptCard(product, lang) {
+  const category = escapeHtml(product.category?.[lang] || ui(lang).collection);
+  const conceptLabel = lang === 'zh' ? '概念系列' : 'Concept series';
+  return `<article class="product-card concept-card" data-category="${escapeHtml(product.category?.key || '')}"><div class="product-card-image">${productVideo(product, lang, 'card')}<span class="product-tag">${conceptLabel}</span></div><div class="product-body"><span class="kicker">${category}</span><h3>${escapeHtml(localized(product, 'name', lang))}<small>${escapeHtml(product.name_en)}</small></h3><p>${escapeHtml(localized(product, 'tagline', lang))}</p><div class="card-foot"><span class="product-concept-status">${conceptLabel}</span><a href="/concept/${encodeURIComponent(product.slug)}">${ui(lang).viewConcept} ↗</a></div></div></article>`;
 }
 export function renderBundles(bundles, lang) {
   return bundles.map((bundle, index) => {
@@ -95,9 +104,28 @@ export function bindReviewPhotos(root = document) {
 
 export function renderHeader(lang) {
   const t = ui(lang);
-  return `<a class="wordmark" href="/">KikiBuddy</a><nav class="site-nav"><a href="/#collection">${t.collection}</a><a href="/#story">${t.story}</a><a href="/#faq">${t.faq}</a></nav><div class="header-tools"><div class="language" aria-label="Language"><button type="button" data-language="zh" aria-pressed="${lang === 'zh'}">中文</button><i aria-hidden="true"></i><button type="button" data-language="en" aria-pressed="${lang === 'en'}">EN</button></div></div>`;
+  return `<a class="wordmark" href="/">KikiBuddy</a><nav class="site-nav" id="primary-navigation"><a href="/#collection" data-nav-target="collection">${t.collection}</a><a href="/#story" data-nav-target="story">${t.story}</a><a href="/#faq" data-nav-target="faq">${t.faq}</a></nav><div class="header-tools"><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="${t.menuOpen}"><span></span><span></span></button><div class="language" aria-label="Language"><button type="button" data-language="zh" aria-pressed="${lang === 'zh'}">中文</button><i aria-hidden="true"></i><button type="button" data-language="en" aria-pressed="${lang === 'en'}">EN</button></div></div>`;
+}
+export function bindMobileNavigation(root = document) {
+  const header = root.querySelector('.site-header');
+  const toggle = header?.querySelector('.menu-toggle');
+  const nav = header?.querySelector('.site-nav');
+  if (!toggle || !nav) return;
+  const close = () => {
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-label', ui(document.documentElement.lang.startsWith('zh') ? 'zh' : 'en').menuOpen);
+    nav.classList.remove('is-open');
+  };
+  toggle.addEventListener('click', () => {
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', ui(document.documentElement.lang.startsWith('zh') ? 'zh' : 'en')[open ? 'menuClose' : 'menuOpen']);
+    nav.classList.toggle('is-open', open);
+  });
+  nav.querySelectorAll('a').forEach(link => link.addEventListener('click', close));
+  header.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
 }
 export function renderFooter(lang) {
   const t = ui(lang);
-  return `<div class="wrap"><div class="footer-top"><a class="footer-mark serif" href="/">KikiBuddy</a><div class="footer-groups"><nav class="footer-links" aria-label="${t.care}"><a href="/#featured">${t.care}</a><a href="/#story">${t.story}</a><a href="/#faq">${t.faq}</a></nav><nav class="footer-links policy-links" aria-label="${t.policies}">${['privacy', 'returns', 'shipping', 'terms'].map(slug => { const p = policies.find(p => p.slug === slug); return `<a href="/policies/${slug}">${escapeHtml(localized(p, 'title', lang))}</a>`; }).join('')}</nav><div class="footer-contact"><span>${t.support}</span><a href="mailto:hello@kikibuddy.co">hello@kikibuddy.co</a></div></div></div><div class="footer-bottom"><span>© 2026 KikiBuddy. ${t.rights}</span><span>${t.footerNote}</span></div></div>`;
+  return `<div class="wrap"><div class="footer-top"><a class="footer-mark serif" href="/">KikiBuddy</a><div class="footer-groups"><nav class="footer-links" aria-label="${t.care}"><a href="/#collection">${t.care}</a><a href="/#story">${t.story}</a><a href="/#faq">${t.faq}</a></nav><nav class="footer-links policy-links" aria-label="${t.policies}">${['privacy', 'returns', 'shipping', 'terms'].map(slug => { const p = policies.find(p => p.slug === slug); return `<a href="/policies/${slug}">${escapeHtml(localized(p, 'title', lang))}</a>`; }).join('')}</nav><div class="footer-contact"><span>${t.support}</span><a href="mailto:hello@kikibuddy.co">hello@kikibuddy.co</a></div></div></div><div class="footer-bottom"><span>© 2026 KikiBuddy. ${t.rights}</span><span>${t.footerNote}</span></div></div>`;
 }

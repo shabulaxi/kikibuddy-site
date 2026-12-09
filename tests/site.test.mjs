@@ -29,7 +29,7 @@ test('deployment opens KikiBuddy with its requested title and product search des
     assert.equal(await page.title(), 'KikiBuddy 奇奇伙伴 | 高端宠物护理');
     assert.equal(await page.locator('meta[name="description"]').getAttribute('content'), 'KikiBuddy 宠物护理：爪鼻膏、洗耳液、除臭喷雾、洁牙喷雾、二合一洗护香波，给猫狗安静而认真的照顾。');
     assert.equal(await page.locator('video').count(), 25);
-    assert.equal(await page.locator('#product-track .product-card').count(), 13);
+    assert.equal(await page.locator('#product-track .product-card').count(), 18);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -42,7 +42,7 @@ test('deployment stays small, excludes the full film, and ships every referenced
   try {
     await page.goto(base);
     await page.locator('#product-track .product-card').last().waitFor();
-    const media = await page.locator('video').evaluateAll(vs => vs.flatMap(v => [new URL(v.dataset.poster, document.baseURI).href, new URL(v.dataset.src, document.baseURI).href]));
+    const media = await page.locator('video').evaluateAll(vs => vs.flatMap(v => [new URL(v.dataset.poster, document.baseURI).href, new URL(v.dataset.src, document.baseURI).href, ...(v.dataset.webm ? [new URL(v.dataset.webm, document.baseURI).href] : [])]));
     const webm = await page.evaluate(() => Object.values(kikiWebmSources).map(path => new URL(path, document.baseURI).href));
     assert.ok(webm.some(path => path.endsWith('hero-loop.webm')), 'WebM hero must be available');
     for (const url of new Set([...media, ...webm])) {
@@ -119,9 +119,9 @@ const eventually = async (fn, message) => {
   assert.fail(message);
 };
 
-test('all five care videos expose controls that pause and resume on desktop and mobile', async () => {
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-    const { context, page } = await open({ viewport, isMobile: viewport.width === 390, hasTouch: viewport.width === 390 });
+test('all five care videos expose controls that pause and resume on desktop and 375px mobile', async () => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    const { context, page } = await open({ viewport, isMobile: viewport.width === 375, hasTouch: viewport.width === 375 });
     try {
       const features = page.locator('#featured-list .feature');
       assert.equal(await features.count(), 5);
@@ -132,14 +132,121 @@ test('all five care videos expose controls that pause and resume on desktop and 
         await media.scrollIntoViewIfNeeded();
         assert.equal(await button.isVisible(), true, `Care video ${i + 1} needs a visible control at ${viewport.width}px`);
         await eventually(() => video.evaluate(v => v.readyState >= 2 && !v.paused), `Care video ${i + 1} must load and play`);
+        assert.equal(await button.isVisible(), true, `Care video ${i + 1} needs a pause control while playing`);
+        assert.equal(await button.evaluate(button => button.getBoundingClientRect().width), 42);
+        assert.equal(await button.locator('.video-button-label').innerText(), '暂停影像');
         await button.click();
         await eventually(() => video.evaluate(v => v.paused), `Care video ${i + 1} must pause`);
+        assert.equal(await button.locator('.video-button-label').innerText(), '播放影像');
         await button.click();
         const before = await video.evaluate(v => v.currentTime);
         await eventually(() => video.evaluate((v, before) => !v.paused && v.currentTime > before, before), `Care video ${i + 1} must resume`);
         assert.equal(await video.evaluate(v => v.error), null);
         const poster = await video.evaluate(v => v.poster);
         assert.equal((await page.request.get(poster)).status(), 200);
+      }
+    } finally { await context.close(); }
+  }
+});
+
+test('story, material and subscription videos keep compact pause controls on desktop and 375px', async () => {
+  const selectors = ['#story-video', ...Array.from({ length: 3 }, (_, index) => `#material-grid .material-card:nth-child(${index + 1}) video`), '.subscribe .video-media video'];
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    const { context, page } = await open({ viewport, isMobile: viewport.width === 375, hasTouch: viewport.width === 375 });
+    try {
+      for (const selector of selectors) {
+        const video = page.locator(selector);
+        const wrapper = video.locator('xpath=..');
+        const button = wrapper.locator('[data-video-button]');
+        await video.scrollIntoViewIfNeeded();
+        assert.equal(await button.isVisible(), true, `${selector} needs a play control when paused`);
+        const clickControl = () => viewport.width === 375 ? button.tap() : button.click();
+        let isSelectedAndPlaying = await wrapper.evaluate(element => element.classList.contains('is-playing'));
+        if (!isSelectedAndPlaying) {
+          if (!await video.evaluate(v => v.paused)) {
+            await clickControl();
+            await eventually(() => video.evaluate(v => v.paused), `${selector} should pause before starting at ${viewport.width}px`);
+          }
+          await clickControl();
+        }
+        await eventually(() => video.evaluate(v => !v.paused && v.currentTime > 0 && v.closest('.video-media').classList.contains('is-playing')), `${selector} must play at ${viewport.width}px`);
+        assert.equal(await button.isVisible(), true, `${selector} needs a visible pause control`);
+        assert.equal(await button.evaluate(element => element.classList.contains('is-playing')), true);
+        assert.equal(await button.evaluate(element => element.getBoundingClientRect().width), 42);
+        await clickControl();
+        await eventually(() => video.evaluate(v => v.paused), `${selector} must pause at ${viewport.width}px`);
+        assert.equal(await button.isVisible(), true, `${selector} needs a play control while paused`);
+        await clickControl();
+        await eventually(() => video.evaluate(v => !v.paused && v.currentTime > 0 && v.closest('.video-media').classList.contains('is-playing')), `${selector} must resume at ${viewport.width}px`);
+      }
+    } finally { await context.close(); }
+  }
+});
+
+test('explicit video play takes priority over nearer automatic clips at desktop and 375px', async () => {
+  const prioritizeClickedVideoSetup = () => {
+    class VisibleIntersectionObserver {
+      constructor(callback) { this.callback = callback; }
+      observe(target) { this.callback([{ target, intersectionRatio: 1, isIntersecting: true }]); }
+      unobserve() {}
+      disconnect() {}
+    }
+    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: VisibleIntersectionObserver });
+
+    const originalRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      if (!this.matches('.video-media')) return originalRect.call(this);
+      const featureVideos = [...document.querySelectorAll('#featured-list .video-media')];
+      const featureIndex = featureVideos.indexOf(this);
+      if (featureIndex === 0) return { left: 710, top: 445, width: 20, height: 20 };
+      if (featureIndex === 1) return { left: 730, top: 445, width: 20, height: 20 };
+      if (featureIndex === 2) return { left: 2400, top: 0, width: 20, height: 20 };
+      return { left: 20000, top: 0, width: 20, height: 20 };
+    };
+  };
+
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    const { context, page } = await open({ viewport, isMobile: viewport.width === 375, hasTouch: viewport.width === 375 }, prioritizeClickedVideoSetup);
+    try {
+      const target = page.locator('#featured-list .feature').nth(2);
+      const video = target.locator('video');
+      const button = target.locator('[data-video-button]');
+      await eventually(async () => {
+        const selectedClips = await page.locator('#featured-list video').evaluateAll(videos => videos.filter(video => !video.paused));
+        return selectedClips.length === 2 && await video.evaluate(v => v.paused);
+      }, 'two nearer clips should occupy the automatic playback slots before the click');
+
+      await button.scrollIntoViewIfNeeded();
+      await button.click();
+      await eventually(() => video.evaluate(v => !v.paused && v.currentTime > 0), `clicked video must play at ${viewport.width}px`);
+
+      await button.click();
+      await eventually(() => video.evaluate(v => v.paused), `clicked video must pause at ${viewport.width}px`);
+    } finally { await context.close(); }
+  }
+});
+
+test('all eight concept card videos play and pause on desktop and 375px', async () => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    const { context, page } = await open({ viewport, isMobile: viewport.width === 375, hasTouch: viewport.width === 375 });
+    try {
+      const cards = page.locator('#product-track .product-card');
+      assert.equal(await cards.count(), 18);
+      for (let index = 5; index < 13; index++) {
+        const card = cards.nth(index);
+        const video = card.locator('video');
+        const button = card.locator('[data-video-button]');
+        await card.scrollIntoViewIfNeeded();
+        if (viewport.width === 375) await button.tap();
+        else await button.evaluate(element => element.click());
+        await eventually(() => video.evaluate(v => !v.paused && v.currentTime > 0), `concept video ${index - 4} must play at ${viewport.width}px`);
+        assert.equal(await button.isVisible(), true, `concept video ${index - 4} should keep a pause control`);
+        assert.equal(await button.evaluate(button => button.getBoundingClientRect().width), 42);
+        if (viewport.width === 375) await button.tap();
+        else await button.evaluate(element => element.click());
+        await eventually(() => video.evaluate(v => v.paused), `concept video ${index - 4} must pause at ${viewport.width}px`);
+        assert.equal(await button.locator('.video-button-label').innerText(), '播放影像');
+        assert.equal(await video.evaluate(v => v.error), null);
       }
     } finally { await context.close(); }
   }
@@ -195,11 +302,11 @@ test('carousel waits for intent, never fetches hidden cards, and restores poster
     const first = page.locator('#product-track .product-card').first();
     await first.locator('.product-body').hover();
     await eventually(() => first.locator('video').evaluate(v => !v.paused && v.currentTime > 0), 'hover must start video');
-    assert.equal(await page.locator('#product-track .product-card').last().locator('video').evaluate(v => v.currentSrc), '');
+    assert.equal(await page.locator('#product-track .product-card').nth(12).locator('video').evaluate(v => v.currentSrc), '');
     await page.mouse.move(5, 5);
     await eventually(() => first.locator('video').evaluate(v => v.paused && v.currentTime === 0 && !v.closest('.video-media').classList.contains('is-playing')), 'hover leave must restore poster');
     await page.locator('#collection-viewport').evaluate(e => { e.scrollLeft = e.scrollWidth; });
-    const last = page.locator('#product-track .product-card').last();
+    const last = page.locator('#product-track .product-card').nth(12);
     await last.hover();
     await eventually(() => last.locator('video').evaluate(v => !v.paused && v.currentTime > 0), 'visible concept card must play');
     await page.evaluate(() => { window.__previousVideos = [...document.querySelectorAll('#product-track video, #featured-list video, #material-grid video')]; document.querySelector('[data-language="en"]').click(); });

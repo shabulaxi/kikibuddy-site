@@ -1,9 +1,11 @@
 import { products } from '../src/data/products.js';
+import { concepts } from '../src/data/concepts.js';
 import { policies } from '../src/data/policies.js';
 import { escapeHtml } from '../src/store-ui.js';
 
 export const pages = [
   ...products.map(p => ({ path: `/product/${p.slug}`, title: p.name_zh, description: p.tagline_zh })),
+  ...concepts.map(p => ({ path: `/concept/${p.slug}`, title: p.name_zh, description: p.tagline_zh })),
   ...policies.map(p => ({ path: `/policies/${p.slug}`, title: p.title_zh, description: p.title_en }))
 ];
 

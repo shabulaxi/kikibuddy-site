@@ -10,13 +10,23 @@ const notice=document.createElement('div');
 notice.className='kb-notice';
 notice.setAttribute('role','status');
 notice.hidden=true;
-document.body.append(panel,notice);
+const mini=document.createElement('button');
+mini.type='button';
+mini.hidden=true;
+mini.className='kb-mini';
+mini.dataset.cartOpen='';
+mini.setAttribute('aria-haspopup','dialog');
+mini.innerHTML=`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h3l3 13h11l3-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg><span data-mini-count></span>`;
+document.body.append(panel,notice,mini);
 
 export function syncCart(cart){
  lines=cart;
  version++;
  const count=cart.reduce((sum,line)=>sum+line.qty,0);
  document.querySelectorAll('[data-cart-count]').forEach(el=>el.textContent=count);
+ mini.hidden=!count||!!document.querySelector('.member');
+ mini.ariaLabel=t('打开购物车','Open cart')+' ('+count+')';
+ mini.querySelector('span').textContent=count;
  if(panel.open)draw();
 }
 export function mountCart(language){
@@ -24,6 +34,7 @@ export function mountCart(language){
  const tools=document.querySelector('.header-tools');
  if(!tools.querySelector('[data-cart-open]'))tools.insertAdjacentHTML('afterbegin',`<button type="button" class="kb-icon" data-cart-open aria-haspopup="dialog">
  <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 8h16l1 13H3L4 8Z M8 10V6a4 4 0 1 1 8 0v4"/></svg><span data-cart-count>0</span></button>`);
+ mini.ariaLabel=t('打开购物车','Open cart');
  tools.querySelector('[data-cart-open]').ariaLabel=t('购物车','Cart');
  reloadCart();
 }
@@ -42,7 +53,7 @@ async function reloadCart(){
  const before=version;
  try{
   const cart=await request();
-  if(version===before)syncCart(cart);
+  if(version===before && JSON.stringify(lines)!==JSON.stringify(cart))syncCart(cart);
  }catch{
   if(panel.open)panel.querySelector('[role=status]').textContent=t('暂时无法刷新，请重新打开购物车','Unable to refresh. Reopen your cart.');
  }

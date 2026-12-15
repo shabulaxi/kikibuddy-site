@@ -377,7 +377,7 @@ test('add in place, update the cart drawer and navigate only on checkout', async
     });
     await page.goto(url);
     await page.locator('.detail-copy [data-cart-add]').first().click({timeout:5000});
-    await page.locator('.kb-notice button').click();
+    await page.locator('.kb-mini').click();
     assert.equal(page.url(),url);
     assert.equal(await page.locator('.kb-bottom strong').textContent(),'¥39.00');
     await page.locator('[data-step="1"]').click();
@@ -386,5 +386,30 @@ test('add in place, update the cart drawer and navigate only on checkout', async
     assert.equal(await page.locator('.kb-bottom a').getAttribute('href'),'/shop.html#bag');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.kb-cart').isVisible(),false);
+  } finally {await page.close()}
+});
+
+test('mobile member, address, security and checkout views stay separate', async () => {
+  const page=await browser.newPage({locale:'zh-CN',viewport:{width:375,height:812}});
+  try {
+    await page.route('**/api/state',route=>route.fulfill({json:{
+      email:'demo',addresses:[],orders:[],reviews:[],inquiries:[],
+      cart:[{sku:'paw-nose-balm',qty:1,title:'爪鼻膏',unit:3900,image:'/assets/8c05addb232f7fd9.webp'}]
+    }}));
+    await page.goto(base+'/shop.html');
+    await page.locator('.member-links').waitFor();
+    assert.equal(await page.locator('[data-cart-add],.shelf,[href="#store"]').count(),0);
+    await page.locator('nav [data-cart-open]').click();
+    assert.equal(page.url(),base+'/shop.html');
+    await page.locator('.kb-bottom a').click();
+    await page.locator('#delivery form').waitFor();
+    assert.equal(await page.locator('[type=password]').count(),0);
+    await page.locator('nav [href="#member"]').click();
+    await page.locator('[href="#security"]').click();
+    await page.locator('#password').waitFor();
+    assert.equal(await page.locator('[data-form=address]').count(),0);
+    await page.locator('nav [href="#orders"]').click();
+    await page.locator('h1:text("我的订单")').waitFor();
+    assert.equal(await page.locator('[data-cart-add],.shelf,[href="#store"]').count(),0);
   } finally {await page.close()}
 });

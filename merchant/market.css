@@ -41,7 +41,16 @@
 .market .new{width:170px}
 @media(max-width:800px){
 .entry,.cart-layout{display:block}
-.entry aside{height:29svh;background-position:center 43%}
+.entry aside{height:auto;min-height:clamp(112px,23svh,190px);background-position:center 43%;padding:24px 7vw;justify-content:center;gap:10px}
+.entry aside div{display:none}
+.entry aside b{font-size:32px}
+.entry main{align-content:start}
+.entry h1{margin:10px 0 26px;line-height:1.25}
+.entry input{font-size:16px}
+.entry small{letter-spacing:.12em}
+.entry .secret{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:#181817;border:1px solid #524f47;margin:9px 0}
+.entry .secret input{min-width:0;padding:13px;border:0;margin:0}
+.entry .secret button{position:static;padding:10px 14px}
 .entry h2{font-size:26px}
 .entry main{padding:36px 7vw}
 .market header{align-items:start;flex-direction:column;gap:14px}
@@ -77,13 +86,21 @@
 .market [data-do=checkout]{margin-top:18px}
 @media(max-width:900px){
 .console header{position:static;width:100%;padding:18px}
-.console nav{display:flex;margin-top:12px}
-.console nav a,.console nav button{padding:6px}
+.console nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));margin-top:12px;gap:4px;font-size:14px}
+.console nav a,.console nav button{padding:8px 2px;text-align:center}
 .console main{margin:22px 5vw}
 .metrics{grid-template-columns:1fr 1fr}
 .metrics a{padding:14px}
 .metrics strong{font-size:22px}
 .overview{grid-template-columns:100%}
+.overview section{padding:14px}
+.bars{min-width:0;gap:3px}
+.bars i{width:16px}
+.bars small{font:10px system-ui}
+.console .line{flex-wrap:wrap;overflow-wrap:anywhere}
+.console .line>*{max-width:100%;white-space:normal}
+.console main{overflow-wrap:anywhere}
+.console .metrics{gap:10px}
 }
 
 .shop-filters{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-bottom:22px}

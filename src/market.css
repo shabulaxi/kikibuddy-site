@@ -59,3 +59,23 @@
 .market .op{padding:9px 14px;border:1px solid #826837;margin:10px 8px 10px 0}
 .shop-filters{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-bottom:22px}
 .market .shelf article[hidden]{display:none}
+
+.member main{max-width:1080px}
+.member .member-links,.member .member-form{max-width:700px;border-top:1px solid #514633}
+.member-links a{display:flex;justify-content:space-between;padding:22px 4px;border-bottom:1px solid #35332f;font-size:18px}
+.member-links span,.member [role=status],.member summary{color:#d2b57c}
+.member form{margin:22px 0}
+.member-form form+form{padding-top:24px;border-top:1px solid #38342d}
+.member summary{cursor:pointer;padding:10px 0}
+.member #delivery{overflow-wrap:anywhere}
+.member #delivery .gold{margin-top:18px}
+.member #delivery details[open]~[data-do=checkout]{display:none}
+.member nav a,.member nav button{padding:8px 0}
+@media(max-width:800px){
+ .member header{padding:20px 5vw;gap:8px}
+ .member nav{gap:4px 14px}
+ .member .cart-layout aside{padding:20px;margin-top:24px}
+ .member h1{margin-bottom:22px}
+ .member input,.member select{min-width:0}
+ .member .line{gap:10px;flex-wrap:wrap}
+}

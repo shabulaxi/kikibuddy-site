@@ -517,3 +517,6 @@ main [id] { scroll-margin-top: 96px; }
 .product-tag { pointer-events:none; }
 .shop-nav { white-space:nowrap; font-size:var(--fs-small); }
 @media(max-width:650px){.shop-page .site-header{display:flex;justify-content:space-between;gap:10px}.shop-nav{font-size:12px}.mobile-purchase .purchase-control{padding:8px;font-size:12px}}
+
+.item-gallery{display:flex;gap:12px;flex-wrap:wrap;padding-block:20px}
+.item-gallery img{width:clamp(76px,18vw,220px);aspect-ratio:1;object-fit:cover}

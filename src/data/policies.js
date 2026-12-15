@@ -44,14 +44,14 @@ export const policies = [
     "title_zh": "隐私政策",
     "title_en": "Privacy Policy",
     "zh": [
-      "账号邮箱、订阅、购买咨询、待审评价、购物车及模拟订单存入商店数据库。密码经加盐派生后保存。",
+      "账号标识、昵称、收货人、电话、地址、订阅、购买咨询、待审评价、购物车及模拟订单存入商店数据库。密码经加盐派生后保存。",
       "提交订阅、咨询、评价和模拟订单时，商店会向运营邮箱发送通知。评价经审核后方可公开。请勿提交支付资料。",
       "模拟购买仅供演示。联系 {{serviceEmail}} 可申请删除资料或取消订阅。",
       "语言偏好保存在当前浏览器。登录会话使用 Cookie。",
       "本政策更新时将在本页公示。"
     ],
     "en": [
-      "Account emails, subscriptions, inquiries, pending reviews, carts and demo orders are stored in the shop database. Passwords are salted and hashed.",
+      "Account identifiers, display names, delivery names, phone numbers, addresses, subscriptions, inquiries, pending reviews, carts and demo orders are stored in the shop database. Passwords are salted and hashed.",
       "Subscriptions, inquiries, reviews and demo orders generate an email notification to the operator. Reviews require approval before publication.",
       "Checkout is a simulation. Do not submit payment details. Contact {{serviceEmail}} for deletion or unsubscribe requests.",
       "The browser stores your language preference and a session cookie.",

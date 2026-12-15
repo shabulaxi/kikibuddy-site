@@ -1,3 +1,4 @@
+import {backoffice,member,place,operate} from './operations.mjs';
 import { randomBytes, createHash, timingSafeEqual, scrypt as derive } from 'node:crypto';
 import { promisify } from 'node:util';
 import { db, atomic, queueMail, deliverMail } from './shop-db.mjs';
@@ -24,7 +25,7 @@ async function payload(req) {
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if(size>(req.url==='/api/admin/save'?3000000:12000)) fail(413,'表单过长 / Form too long');
+    if(size>(req.url==='/api/admin/save'?11500000:12000)) fail(413,'表单过长 / Form too long');
     chunks.push(chunk);
   }
   try { const data=JSON.parse(Buffer.concat(chunks)); if(data && typeof data==='object' && !Array.isArray(data)) return data; } catch {}
@@ -40,10 +41,10 @@ function lines(uid) {
   return db.prepare('SELECT sku,qty FROM cart WHERE uid=? ORDER BY rowid').all(uid).map(({sku,qty})=>({sku,qty,unit:catalog.get(sku).cents,title:catalog.get(sku).name_zh,image:catalog.get(sku).image}));
 }
 function current(uid) {
-  const account=uid && db.prepare('SELECT email,admin FROM accounts WHERE id=?').get(uid);
+  const account=uid && db.prepare('SELECT email,admin,nickname FROM accounts WHERE id=?').get(uid);
   if(!account) return {email:null,cart:[],orders:[]};
-  const orders=db.prepare('SELECT id,lines,total,created FROM orders WHERE uid=? ORDER BY rowid DESC').all(uid);
-  return {admin:!!account.admin,email:account.email, cart:lines(uid),orders:orders.map(o=>({...o,lines:JSON.parse(o.lines)}))};
+  const orders=db.prepare('SELECT * FROM orders WHERE uid=? ORDER BY rowid DESC').all(uid);
+  return {...member(uid),nickname:account.nickname,admin:!!account.admin,email:account.email, cart:lines(uid),orders:orders.map(o=>({...o,lines:JSON.parse(o.lines)}))};
 }
 export async function shopApi(req,res,path) {
   const send = (status,data) => {
@@ -55,7 +56,7 @@ export async function shopApi(req,res,path) {
     const catalog=inventory();
     if(path.startsWith('/api/admin/')){
       if(!session(req)?.admin)fail(403,'仅管理员可访问');
-      if(path==='/api/admin/list' && req.method==='GET')return send(200,{goods:goods(true),orders:db.prepare('SELECT id,total,created,lines FROM orders ORDER BY rowid DESC').all(),inquiries:db.prepare('SELECT * FROM inquiries ORDER BY id DESC').all(),reviews:db.prepare('SELECT * FROM reviews ORDER BY id DESC').all()});
+      if(path==='/api/admin/list' && req.method==='GET')return send(200,backoffice());
     }
     const token = /(?:^|; *)kiki_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1];
     const sid = digest(token||'');
@@ -66,7 +67,27 @@ export async function shopApi(req,res,path) {
     rate(ip+':all',240);
     const data=await payload(req);
     const cookie=(value,age)=>res.setHeader('Set-Cookie','kiki_session='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(process.env.KIKI_HTTPS==='1'?'; Secure':''));
-    if(['/api/register','/api/login'].includes(path)) {
+    if(path==='/api/recover'||path==='/api/recovery-key'){
+      rate(ip+':auth',40);
+      if(path==='/api/recovery-key'){
+        const user=db.prepare('SELECT * FROM accounts WHERE id=?').get(uid);
+        const old=await scrypt(String(data.old),user.salt,64);
+        if(!timingSafeEqual(old,Buffer.from(user.hash,'hex')))fail(403,'原密码不正确');
+        const key=randomBytes(20).toString('hex');
+        if(!db.prepare('UPDATE accounts SET recovery=? WHERE id=? AND hash=?').run(digest(key),uid,user.hash).changes)fail(409,'请重新登录');
+        return send(200,{key});
+      }
+      const email=field(data,'email',254).toLowerCase(),key=digest(field(data,'key',80));
+      if(typeof data.password!=='string'||data.password.length<8||data.password.length>128)fail(400,'密码长度应为 8 至 128 位');
+      const salt=randomBytes(16).toString('hex'),hash=await scrypt(data.password,salt,64);
+      atomic(()=>{
+        const account=db.prepare('SELECT id FROM accounts WHERE email=? AND recovery=? AND disabled=0').get(email,key);
+        if(!account)fail(403,'账号或恢复码错误');
+        db.prepare('UPDATE accounts SET recovery=NULL,salt=?,hash=? WHERE id=?').run(salt,hash.toString('hex'),account.id);
+        db.prepare('DELETE FROM sessions WHERE uid=?').run(account.id);
+      });
+      return send(200,{reset:true});
+    } else if(['/api/register','/api/login'].includes(path)) {
       rate(ip+':auth',40);
       const email=field(data,'email',254).toLowerCase();
       const password=data.password;
@@ -81,7 +102,9 @@ export async function shopApi(req,res,path) {
           if(!r.changes) fail(409,'账号已注册，请登录 / Please sign in');
           uid=Number(r.lastInsertRowid);
         } else {
-          if(!existing || !timingSafeEqual(hash,Buffer.from(existing.hash,'hex'))) fail(401,'账号或密码错误 / Invalid credentials');
+          if(!existing || !db.prepare('SELECT id FROM accounts WHERE id=? AND hash=?').get(existing.id,existing.hash) || !timingSafeEqual(hash,Buffer.from(existing.hash,'hex'))) fail(401,'账号或密码错误 / Invalid credentials');
+          if(db.prepare('SELECT disabled FROM accounts WHERE id=?').get(existing.id).disabled)fail(403,'账号已停用');
+          if(data.merchant&&!existing.admin)fail(403,'该账号没有商家权限');
           uid=existing.id;
         }
         const value=randomBytes(32).toString('hex');
@@ -102,7 +125,7 @@ export async function shopApi(req,res,path) {
         } else {
           const name=field(data,'name',80),contact=field(data,'contact',254),sku=field(data,'product',80),msg=field(data,'message',2000);
           if(!catalog.has(sku)||!(validEmail(contact)||/^[+()\d .-]{7,24}$/.test(contact)&&/^\d{7,15}$/.test(contact.replace(/\D/g,'')))) fail(400,'Invalid inquiry');
-          db.prepare('INSERT INTO inquiries(name,contact,sku,message) VALUES(?,?,?,?)').run(name,contact,sku,msg);
+          db.prepare('INSERT INTO inquiries(name,contact,sku,message,uid) VALUES(?,?,?,?,?)').run(name,contact,sku,msg,uid);
           queueMail('KikiBuddy · 商品咨询',[name,contact,catalog.get(sku).name_zh,msg].join('\n'));
         }
       });
@@ -123,12 +146,12 @@ export async function shopApi(req,res,path) {
         atomic(()=>{
           const items=lines(uid); if(!items.length) fail(409,'购物车为空 / Cart empty');
           if(JSON.stringify(data.lines)!==JSON.stringify(items))fail(409,'购物袋或价格已变化，请刷新确认');
-          debit(items,inventory());
+
           const total=items.reduce((s,i)=>s+i.qty*i.unit,0);
           const id='KB-'+randomBytes(6).toString('hex').toUpperCase();
-          db.prepare('INSERT INTO orders(id,uid,lines,total) VALUES(?,?,?,?)').run(id,uid,JSON.stringify(items),total);
+          place(uid,items,id,total,data.addressId);
           db.prepare('DELETE FROM cart WHERE uid=?').run(uid);
-          queueMail('KikiBuddy · 模拟订单 '+id,items.map(i=>catalog.get(i.sku).name_zh+' × '+i.qty).join('\n')+'\n模拟总额 '+money(total)+'，无实际扣款。');
+          queueMail('KikiBuddy · 新订单 '+id,'待模拟付款 '+money(total));
         });
       } else if(path==='/api/review') {
         rate(ip+':reviews',20);
@@ -138,7 +161,18 @@ export async function shopApi(req,res,path) {
           db.prepare('INSERT INTO reviews(uid,sku,rating,message) VALUES(?,?,?,?)').run(uid,sku,rating,msg);
           queueMail('KikiBuddy · 评价待审',catalog.get(sku).name_zh+' · '+rating+'/5\n'+msg);
         });
-      } else fail(404,'Not found');
+      } else if(path==='/api/password'){
+        const account=db.prepare('SELECT * FROM accounts WHERE id=?').get(uid);
+        const old=await scrypt(String(data.old),account.salt,64);
+        if(!timingSafeEqual(old,Buffer.from(account.hash,'hex')))fail(403,'原密码不正确');
+        if(typeof data.password!=='string'||data.password.length<8||data.password.length>128)fail(400,'密码长度应为 8 至 128 位');
+        const salt=randomBytes(16).toString('hex');
+        const hash=await scrypt(data.password,salt,64);
+        atomic(()=>{
+          if(!db.prepare('UPDATE accounts SET recovery=NULL,salt=?,hash=? WHERE id=? AND hash=?').run(salt,hash.toString('hex'),uid,account.hash).changes)fail(409,'请重新登录');
+          db.prepare('DELETE FROM sessions WHERE uid=? AND token<>?').run(uid,sid);
+        });
+      } else operate(path,uid,data);
     }
     send(200,current(uid)); void deliverMail().catch(console.error);
   } catch(err) {

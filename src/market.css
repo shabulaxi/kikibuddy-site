@@ -55,3 +55,36 @@
 }
 
 .entry .remember input{display:inline-block;width:auto;margin-right:6px;accent-color:#c8a96a}
+
+.console header{width:218px;position:fixed;inset:0 auto 0 0;background:#151513;border-right:1px solid #383630;padding:40px 22px;display:block;overflow:auto}
+.console nav{display:grid;gap:6px;margin-top:42px}
+.console nav a,.console nav button{padding:11px 18px;text-align:left;color:#c8c4bb}
+.console nav .selected,.console nav a:hover{background:#2f291e;color:#e0c18a}
+.console main{margin:48px 4vw 80px calc(218px + 4vw);width:auto}
+.console h1{font-size:36px;margin-bottom:28px}
+.console h2{font-size:21px}
+.metrics,.overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:22px 0}
+.metrics a,.overview section{background:#191916;border:1px solid #38362e;padding:22px;overflow:auto}
+.metrics strong{display:block;color:#e2c68f;font:30px Georgia;margin-top:16px;overflow-wrap:anywhere}
+.overview{grid-template-columns:2fr 1fr}
+.overview a{display:block;padding:14px 0;border-bottom:1px solid #36342f}
+.bars{min-width:470px;display:flex;align-items:end;justify-content:space-around;text-align:center;height:230px}
+.bars small{letter-spacing:0}
+.bars i{display:block;width:26px;background:#bc995f;margin:10px auto}
+.market .op{padding:9px 14px;border:1px solid #826837;margin:10px 8px 10px 0}
+.market #filter{max-width:420px}
+.market #checkout,.market #profile{margin-bottom:20px}
+.market [data-do=checkout]{margin-top:18px}
+@media(max-width:900px){
+.console header{position:static;width:100%;padding:18px}
+.console nav{display:flex;margin-top:12px}
+.console nav a,.console nav button{padding:6px}
+.console main{margin:22px 5vw}
+.metrics{grid-template-columns:1fr 1fr}
+.metrics a{padding:14px}
+.metrics strong{font-size:22px}
+.overview{grid-template-columns:100%}
+}
+
+.shop-filters{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-bottom:22px}
+.market .shelf article[hidden]{display:none}

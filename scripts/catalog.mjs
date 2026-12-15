@@ -31,23 +31,34 @@ export function save(data){
  const sku=data.slug||'care-'+randomBytes(6).toString('hex');
  const old=goods(true).find(p=>p.slug===sku);
  if(data.slug&&!old) bad();
+ if(old&&old.stock!==data.expectedStock)throw Object.assign(Error('库存已变化，请重新打开商品后编辑'),{status:409});
  const {cents,stock,active}=data;
  if(!Number.isInteger(cents)||cents<1||cents>99999999||!Number.isInteger(stock)||stock<0||stock>999999) bad();
  const clean=(v,max)=>{if(typeof v!=='string'||!v.trim()||v.length>max||/[<>]/.test(v))bad();return v.trim()};
  const title=clean(data.title,60), description=clean(data.description,300);
  let image=old?.image;
- if(data.photo){
-   const match=/^data:image\/(jpeg|png|webp);base64,([a-z0-9+/=]+)$/i.exec(data.photo);
+ const uploads=data.photos||[];
+ if(!Array.isArray(uploads)||uploads.length>4)bad();
+ const gallery=[];
+ for(const photo of uploads){
+   const match=/^data:image\/(jpeg|png|webp);base64,([a-z0-9+/=]+)$/i.exec(photo);
    if(!match) bad();
    const bytes=Buffer.from(match[2],'base64');
    if(bytes.length>2097152||bytes.length<12) bad();
    const id=randomBytes(16).toString('hex');
    db.prepare('INSERT INTO inventory.photos VALUES(?,?,?)').run(id,'image/'+match[1],bytes);
-   image='/photo/'+id;
+   gallery.push('/photo/'+id);
  }
+ image=gallery[0]||image;
  if(!image)bad();
  const p={slug:sku,category:{key:'care',zh:'护理',en:'Care'},points:[],specs:[],usage:[],notes:[],...old,image,name_zh:title,name_en:clean(data.english||title,80),tagline_zh:description,tagline_en:clean(data.subtitle||description,400)};
- if(data.photo){p.lifestyle=image;p.video_mp4=null;p.video_webm=null}
+ if(data.category==='care'||data.category==='grooming')p.category=data.category==='care'?{key:'care',zh:'护理',en:'Care'}:{key:'grooming',zh:'洗护',en:'Grooming'};
+ else if(data.category){
+  const cat=db.prepare('SELECT * FROM categories WHERE id=?').get(Number(data.category));
+  if(!cat)bad();
+  p.category={key:'custom-'+cat.id,zh:cat.name,en:cat.name};
+ }
+ if(gallery.length){p.lifestyle=image;p.gallery=gallery}
  db.prepare('INSERT OR REPLACE INTO inventory.goods VALUES(?,?,?,?,?)').run(sku,JSON.stringify(p),cents,stock,active?1:0);
 }
 export function session(req){
@@ -62,10 +73,12 @@ export function gate(req,res,staticHandler,api){
  const redirect=url=>{res.writeHead(302,{Location:url});res.end()};
  if(path==='/favicon.ico')return reply('image/x-icon','',204);
  if(path.startsWith('/api/')){
-   if(!user&&!['/api/login','/api/register'].includes(path))return reply('application/json','{"error":"请重新登录"}',401);
+   if(!user&&!['/api/login','/api/register','/api/recover'].includes(path))return reply('application/json','{"error":"请重新登录"}',401);
    return api(req,res,path);
  }
  if(['/login.html','/login.js','/market.css','/styles.css','/assets/8c05addb232f7fd9.webp'].includes(path)||/^\/fonts\/[\w.-]+\.woff2$/.test(path))return staticHandler(req,res);
+ if(path==='/admin/login')return redirect('/login.html?merchant=1');
+ if(!user&&path==='/admin.html')return redirect('/admin/login');
  if(!user)return redirect('/login.html?next='+encodeURIComponent(req.url));
  if(path==='/admin.html'&&!user.admin)return redirect('/shop.html');
  if(path.startsWith('/photo/')){

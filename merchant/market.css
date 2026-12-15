@@ -41,18 +41,18 @@
 .market .new{width:170px}
 @media(max-width:800px){
 .entry,.cart-layout{display:block}
-.entry aside{height:auto;min-height:clamp(112px,23svh,190px);background-position:center 43%;padding:24px 7vw;justify-content:center;gap:10px}
+.entry aside{height:auto;min-height:clamp(88px,26vw,136px);background-position:center 43%;padding:24px 7vw;justify-content:center;gap:10px}
 .entry aside div{display:none}
 .entry aside b{font-size:32px}
 .entry main{align-content:start}
-.entry h1{margin:10px 0 26px;line-height:1.25}
-.entry input{font-size:16px}
+.entry h1{margin:6px 0 20px;line-height:1.25}
+.entry input{font:16px/22px system-ui,sans-serif;height:50px;scroll-margin-block:12px}
 .entry small{letter-spacing:.12em}
 .entry .secret{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:#181817;border:1px solid #524f47;margin:9px 0}
 .entry .secret input{min-width:0;padding:13px;border:0;margin:0}
 .entry .secret button{position:static;padding:10px 14px}
 .entry h2{font-size:26px}
-.entry main{padding:36px 7vw}
+.entry main{padding:24px 7vw;display:block}
 .market header{align-items:start;flex-direction:column;gap:14px}
 .market nav{gap:12px;font-size:14px}
 .shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 12px}
@@ -105,3 +105,14 @@
 
 .shop-filters{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-bottom:22px}
 .market .shelf article[hidden]{display:none}
+
+.merchant-login,.merchant-login body{scroll-behavior:auto;overflow-anchor:none}
+.merchant-login .entry [role=alert]{min-height:3em;line-height:1.5;overflow-wrap:anywhere}
+.merchant-login #auth{min-width:0}
+.merchant-login .secret button{min-width:58px}
+.merchant-login .entry label{line-height:1.5}
+@media(max-width:800px){
+ .merchant-login .entry{min-height:0}
+ .merchant-login .entry label{margin-bottom:14px}
+ .merchant-login .entry input{box-sizing:border-box}
+}

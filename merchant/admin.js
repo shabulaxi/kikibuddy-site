@@ -1,9 +1,10 @@
-import {escapeHtml as e} from './store-ui.js';
-import {money} from './data/demo-prices.js';
+const e=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const money=cents=>'¥'+(cents/100).toFixed(2);
 const main=document.querySelector('main');
 let data;
 async function api(action,body){
  const r=await fetch('/api/admin/'+action,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+ if(r.status===401)location.replace('/login.html');
  const result=await r.json();
  if(!r.ok)throw Error(result.error);
  return result;
@@ -78,7 +79,7 @@ function orderCard(o){
 }
 document.querySelector('#exit').onclick=async()=>{
  await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
- location.replace('/admin/login');
+ location.replace('/login.html');
 };
 main.oninput=ev=>{
  if(ev.target.id==='filter')main.querySelectorAll('.order,.line').forEach(row=>row.style.display=row.textContent.toLowerCase().includes(ev.target.value.trim().toLowerCase())?'':'none');

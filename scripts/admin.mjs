@@ -1,8 +1,22 @@
-import './catalog.mjs';
-import {db} from './shop-db.mjs';
+import './staff.mjs';
+import {db,atomic} from './shop-db.mjs';
+import {randomBytes,scryptSync} from 'node:crypto';
 import {createInterface} from 'node:readline/promises';
 const prompt=createInterface({input:process.stdin,output:process.stdout});
-const account=(process.argv[2]||await prompt.question('输入已注册的管理员账号（用户名、手机号或邮箱）> ')).trim().toLowerCase();
-prompt.close();
-const result=db.prepare('UPDATE accounts SET admin=1 WHERE email=?').run(account);
-console.log(result.changes?'管理员权限已开通，请打开 /admin.html':'找不到账号，请先在网站注册。');
+try{
+ const login=(await prompt.question('商家账号（独立于顾客账号）> ')).trim().toLowerCase();
+ if(!login||login.length>128)throw Error('账号无效');
+ const staff=db.prepare('SELECT id FROM staff WHERE login=?').get(login);
+ if(staff&&(await prompt.question('已有同名商家，输入 RESET 重设其商家密码 > '))!=='RESET')process.exit(0);
+ const password=randomBytes(18).toString('base64url');
+ const salt=randomBytes(16).toString('hex');
+ const hash=scryptSync(password,salt,64).toString('hex');
+ atomic(()=>{
+  if(staff){
+   db.prepare('DELETE FROM staff_sessions WHERE staff_id=?').run(staff.id);
+   db.prepare('UPDATE staff SET salt=?,hash=? WHERE id=?').run(salt,hash,staff.id);
+  }else db.prepare('INSERT INTO staff(login,salt,hash) VALUES(?,?,?)').run(login,salt,hash);
+ });
+ console.log('商家密码仅显示一次，请妥善保存。',password);
+ console.log('商家网站 http://127.0.0.1:5187/');
+}finally{prompt.close()}

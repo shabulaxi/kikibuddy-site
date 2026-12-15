@@ -63,7 +63,7 @@ export function save(data){
 }
 export function session(req){
  const token=/(?:^|; *)kiki_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1];
- return token&&db.prepare('SELECT uid,admin FROM sessions JOIN accounts ON accounts.id=sessions.uid WHERE token=? AND expires>?').get(createHash('sha256').update(token).digest('hex'),Date.now());
+ return token&&db.prepare('SELECT uid FROM sessions JOIN accounts ON accounts.id=sessions.uid WHERE token=? AND expires>?').get(createHash('sha256').update(token).digest('hex'),Date.now());
 }
 export function gate(req,res,staticHandler,api){
  const path=(req.url||'/').split('?')[0];
@@ -71,16 +71,16 @@ export function gate(req,res,staticHandler,api){
  res.setHeader('Cache-Control','private, no-store');
  const reply=(type,body,status=200)=>{res.writeHead(status,{'Content-Type':type,'X-Content-Type-Options':'nosniff'});res.end(body)};
  const redirect=url=>{res.writeHead(302,{Location:url});res.end()};
+ if(/^\/(?:api\/)?admin(?:[./]|$)/i.test(path))return reply('text/plain','Not found',404);
  if(path==='/favicon.ico')return reply('image/x-icon','',204);
  if(path.startsWith('/api/')){
    if(!user&&!['/api/login','/api/register','/api/recover'].includes(path))return reply('application/json','{"error":"请重新登录"}',401);
    return api(req,res,path);
  }
  if(['/login.html','/login.js','/market.css','/styles.css','/assets/8c05addb232f7fd9.webp'].includes(path)||/^\/fonts\/[\w.-]+\.woff2$/.test(path))return staticHandler(req,res);
- if(path==='/admin/login')return redirect('/login.html?merchant=1');
- if(!user&&path==='/admin.html')return redirect('/admin/login');
+
  if(!user)return redirect('/login.html?next='+encodeURIComponent(req.url));
- if(path==='/admin.html'&&!user.admin)return redirect('/shop.html');
+
  if(path.startsWith('/photo/')){
   const photo=db.prepare('SELECT * FROM inventory.photos WHERE id=?').get(path.slice(7));
   return photo?reply(photo.mime,photo.bytes):reply('text/plain','Missing',404);

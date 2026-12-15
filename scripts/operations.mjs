@@ -23,7 +23,7 @@ export function backoffice(){
   orders:db.prepare('SELECT o.*,a.email FROM orders o JOIN accounts a ON a.id=o.uid ORDER BY o.rowid DESC').all(),
   inquiries:db.prepare('SELECT * FROM inquiries ORDER BY id DESC').all(),
   reviews:db.prepare('SELECT * FROM reviews ORDER BY id DESC').all(),
-  users:db.prepare('SELECT id,email,nickname,disabled,admin FROM accounts ORDER BY id DESC').all(),
+  users:db.prepare('SELECT id,email,nickname,disabled FROM accounts ORDER BY id DESC').all(),
   mail:db.prepare('SELECT subject,status,attempts FROM outbox ORDER BY id DESC LIMIT 100').all(),
   logs:db.prepare('SELECT * FROM activity ORDER BY id DESC LIMIT 100').all()
  };
@@ -68,7 +68,8 @@ function changeOrder(uid,admin,data){
  db.prepare('UPDATE orders SET status=?,tracking=? WHERE id=?').run(rule[1],tracking,order.id);
  queueMail('KikiBuddy · 模拟订单 '+order.id,'状态 '+rule[1]+' · ¥'+(order.total/100).toFixed(2));
 }
-export function operate(path,uid,data){
+export function operate(path,uid,data,merchant=false){
+ requireValue(merchant===path.startsWith('/api/admin/'));
  atomic(()=>{
   const id=data.id;
   switch(path){
@@ -89,7 +90,7 @@ export function operate(path,uid,data){
     break;
    }
    case '/api/admin/user':
-    requireValue(db.prepare('UPDATE accounts SET disabled=? WHERE id=? AND admin=0').run(data.disabled?1:0,id).changes);
+    requireValue(db.prepare('UPDATE accounts SET disabled=? WHERE id=?').run(data.disabled?1:0,id).changes);
     if(data.disabled)db.prepare('DELETE FROM sessions WHERE uid=?').run(id);
     break;
    case '/api/admin/reply':{

@@ -1,11 +1,3 @@
-const merchant=new URLSearchParams(location.search).has('merchant');
-if(merchant){
- document.querySelector('h1').textContent='商家登录';
- document.querySelector('small:last-of-type')?.setAttribute('lang','en');
- document.querySelector('#switch').hidden=true;
- document.querySelector('#switch').style.display='none';
- document.querySelector('form small').textContent='KIKIBUDDY / MERCHANT';
-}
 const form=document.querySelector('#auth'), password=form.elements.password;
 const message=form.querySelector('[role=alert]');
 const recovery=new URLSearchParams(location.search).has('recover');
@@ -38,12 +30,12 @@ form.onsubmit=async ev=>{
  const button=form.querySelector('.gold');
  button.disabled=true;
  try{
-  const r=await fetch(recovery?'/api/recover':register?'/api/register':'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:form.elements.key?.value,merchant,email:form.elements.email.value,password:password.value,remember:form.elements.remember.checked})});
+  const r=await fetch(recovery?'/api/recover':register?'/api/register':'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:form.elements.key?.value,email:form.elements.email.value,password:password.value,remember:form.elements.remember.checked})});
   const data=await r.json();
   if(!r.ok){message.textContent=data.error;return}
   if(data.reset){location.replace('/login.html');return}
   const target=new URL(new URLSearchParams(location.search).get('next')||'/',location.origin);
-  if(merchant)return location.replace('/admin.html');
+
   location.replace(target.origin===location.origin?target.href:'/');
  }catch{message.textContent='连接失败，请稍后再试'}finally{button.disabled=false}
 };

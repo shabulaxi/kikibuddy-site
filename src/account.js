@@ -24,7 +24,7 @@ function orderTools(o){
 function render(){
  const count=state.cart.reduce((n,i)=>n+i.qty,0);
  const tab=location.hash.slice(1)||'store';
- document.querySelector('nav').innerHTML=`<a href="/">${t('首页','Home')}</a><a href="#store">${t('选购','Shop')}</a><a href="#bag">${t('购物袋','Bag')} (${count})</a><a href="#orders">${t('订单','Orders')}</a><a href="#messages">${t('消息','Messages')}</a><a href="#profile">${t('账户','Account')}</a>${state.admin?'<a href="/admin.html">管理后台</a>':''}<button data-do="logout">${t('退出','Logout')}</button>`;
+ document.querySelector('nav').innerHTML=`<a href="/">${t('首页','Home')}</a><a href="#store">${t('选购','Shop')}</a><a href="#bag">${t('购物袋','Bag')} (${count})</a><a href="#orders">${t('订单','Orders')}</a><a href="#messages">${t('消息','Messages')}</a><a href="#profile">${t('账户','Account')}</a><button data-do="logout">${t('退出','Logout')}</button>`;
  const heading=title=>`<small>KIKIBUDDY　 /　 ${e(state.nickname||state.email)}</small><h1>${title}</h1>`;
  if(tab==='messages'){
  main.innerHTML=heading(t('消息中心','Messages'))+`<a href="/#inquiry">${t('提交咨询','Contact us')} ↗</a>${[...state.inquiries,...state.reviews].map(m=>`<div class="order"><small>${e(find(m.sku)?.name_zh||m.sku)} · ${m.rating?m.rating+'/5':t('咨询','Inquiry')}</small><p>${e(m.message)}</p><strong>${m.reply?t('商家回复 · ','Merchant · ')+e(m.reply):t('等待回复','Awaiting reply')}</strong></div>`).join('')||'<p>暂无消息</p>'}`;

@@ -1,12 +1,10 @@
-import {backoffice,member,place,operate} from './operations.mjs';
+import {member,place,operate} from './operations.mjs';
 import { randomBytes, createHash, timingSafeEqual, scrypt as derive } from 'node:crypto';
 import { promisify } from 'node:util';
 import { db, atomic, queueMail, deliverMail } from './shop-db.mjs';
-import { products } from '../src/data/products.js';
-import { bundles } from '../src/data/bundles.js';
-import { demoPrices, money } from '../src/data/demo-prices.js';
+import { money } from '../src/data/demo-prices.js';
 
-import { inventory, goods, save, debit, session } from './catalog.mjs';
+import { inventory, goods } from './catalog.mjs';
 const scrypt = promisify(derive);
 const digest = s => createHash('sha256').update(s).digest('hex');
 const validEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length <= 254;
@@ -25,7 +23,7 @@ async function payload(req) {
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if(size>(req.url==='/api/admin/save'?11500000:12000)) fail(413,'表单过长 / Form too long');
+    if(size>12000) fail(413,'表单过长 / Form too long');
     chunks.push(chunk);
   }
   try { const data=JSON.parse(Buffer.concat(chunks)); if(data && typeof data==='object' && !Array.isArray(data)) return data; } catch {}
@@ -41,10 +39,10 @@ function lines(uid) {
   return db.prepare('SELECT sku,qty FROM cart WHERE uid=? ORDER BY rowid').all(uid).map(({sku,qty})=>({sku,qty,unit:catalog.get(sku).cents,title:catalog.get(sku).name_zh,image:catalog.get(sku).image}));
 }
 function current(uid) {
-  const account=uid && db.prepare('SELECT email,admin,nickname FROM accounts WHERE id=?').get(uid);
+  const account=uid && db.prepare('SELECT email,nickname FROM accounts WHERE id=?').get(uid);
   if(!account) return {email:null,cart:[],orders:[]};
   const orders=db.prepare('SELECT * FROM orders WHERE uid=? ORDER BY rowid DESC').all(uid);
-  return {...member(uid),nickname:account.nickname,admin:!!account.admin,email:account.email, cart:lines(uid),orders:orders.map(o=>({...o,lines:JSON.parse(o.lines)}))};
+  return {...member(uid),nickname:account.nickname,email:account.email, cart:lines(uid),orders:orders.map(o=>({...o,lines:JSON.parse(o.lines)}))};
 }
 export async function shopApi(req,res,path) {
   const send = (status,data) => {
@@ -54,10 +52,7 @@ export async function shopApi(req,res,path) {
   try {
     const ip=req.socket.remoteAddress;
     const catalog=inventory();
-    if(path.startsWith('/api/admin/')){
-      if(!session(req)?.admin)fail(403,'仅管理员可访问');
-      if(path==='/api/admin/list' && req.method==='GET')return send(200,backoffice());
-    }
+    if(path.startsWith('/api/admin/'))return send(404,{error:'Not found'});
     const token = /(?:^|; *)kiki_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1];
     const sid = digest(token||'');
     let uid = token && db.prepare('SELECT uid FROM sessions WHERE token=? AND expires>?').get(sid,Date.now())?.uid;
@@ -104,7 +99,7 @@ export async function shopApi(req,res,path) {
         } else {
           if(!existing || !db.prepare('SELECT id FROM accounts WHERE id=? AND hash=?').get(existing.id,existing.hash) || !timingSafeEqual(hash,Buffer.from(existing.hash,'hex'))) fail(401,'账号或密码错误 / Invalid credentials');
           if(db.prepare('SELECT disabled FROM accounts WHERE id=?').get(existing.id).disabled)fail(403,'账号已停用');
-          if(data.merchant&&!existing.admin)fail(403,'该账号没有商家权限');
+
           uid=existing.id;
         }
         const value=randomBytes(32).toString('hex');
@@ -131,12 +126,7 @@ export async function shopApi(req,res,path) {
       });
     } else {
       if(!uid) fail(401,'请先登录 / Sign in first');
-      if(path==='/api/admin/moderate'){
-        if(!['approved','rejected'].includes(data.status)||!Number.isInteger(data.id))fail(400,'审核参数错误');
-        db.prepare('UPDATE reviews SET status=? WHERE id=?').run(data.status,data.id);
-      } else if(path==='/api/admin/save'){
-        atomic(()=>save(data));
-      } else if(path==='/api/cart') {
+      if(path==='/api/cart') {
         const {sku,qty}=data;
         if(!catalog.has(sku)||!Number.isInteger(qty)||qty<0||qty>99) fail(400,'商品或数量无效 / Invalid item or quantity');
         if(qty && (catalog.get(sku).active===0||qty>catalog.get(sku).stock))fail(409,'库存不足或已下架');

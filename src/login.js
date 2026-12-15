@@ -35,4 +35,6 @@ form.onsubmit=async ev=>{
  }catch{message.textContent='连接失败，请稍后再试'}finally{button.disabled=false}
 };
 
+form.querySelector('.gold').disabled=false;
+if(form.querySelector('#switch'))form.querySelector('#switch').disabled=false;
 }

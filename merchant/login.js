@@ -49,4 +49,6 @@ form.onsubmit=async event=>{
  }
 };
 
+form.querySelector('.gold').disabled=false;
+if(form.querySelector('#switch'))form.querySelector('#switch').disabled=false;
 }

@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN" class="merchant-login"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-visual"><title>商家登录 · KikiBuddy</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/market.css?v=3">
 <body class="entry"><aside><b>KikiBuddy</b><div><small>KIKIBUDDY BUSINESS</small><h2>商家工作台</h2></div></aside>
-<main><form id="auth"><small>KIKIBUDDY　 /　 MERCHANT</small><h1>商家登录</h1>
+<main><form id="auth" method="post" action="/api/login"><small>KIKIBUDDY　 /　 MERCHANT</small><h1>商家登录</h1>
 <label>商家账号<input autocomplete="username" autocapitalize="none" spellcheck="false" autocorrect="off" name="email" placeholder="请输入商家账号" required maxlength="128"></label>
 <label>密码<span class="secret"><input type="password" name="password" autocomplete="current-password" placeholder="请输入密码" minlength="8" maxlength="128" required><button type="button" id="show">显示</button></span></label>
-<a data-forgot href="?recover=1">忘记密码</a><button class="gold" type="submit">登录工作台</button><p role="alert" aria-atomic="true"></p></form></main><script type="module" src="/login.js?v=4"></script></body></html>
+<a data-forgot href="?recover=1">忘记密码</a><button disabled class="gold" type="submit">登录工作台</button><p role="alert" aria-atomic="true"></p></form></main><script type="module" src="/login.js?v=4"></script></body></html>

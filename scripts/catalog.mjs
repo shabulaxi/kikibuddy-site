@@ -1,6 +1,6 @@
 import {db,hosted} from './shop-db.mjs';
-import {products,relatedProductsFor} from '../src/data/products.js';
-import {demoPrices,money} from '../src/data/demo-prices.js';
+import {products} from '../src/data/products.js';
+import {demoPrices} from '../src/data/demo-prices.js';
 import {bundles} from '../src/data/bundles.js';
 import {randomBytes,createHash} from 'node:crypto';
 import {resolve,dirname} from 'node:path';
@@ -91,8 +91,8 @@ export function gate(req,res,staticHandler,api){
    const reviews=db.prepare("SELECT sku,rating,message FROM reviews WHERE status='approved' ORDER BY id DESC").all().map(r=>({productSlug:r.sku,rating:r.rating,text_zh:r.message,text_en:r.message,author:'KikiBuddy 会员'}));
    return js('export const reviews='+JSON.stringify(reviews));
  }
- if(path==='/data/products.js')return js('export const products='+JSON.stringify(goods())+';export '+relatedProductsFor.toString());
- if(path==='/data/demo-prices.js')return js('export const demoPrices='+JSON.stringify(Object.fromEntries([...inventory()].map(([id,p])=>[id,p.cents])))+';export const money='+money.toString());
+ if(path==='/data/products.js')return js('export const products='+JSON.stringify(goods())+";export function relatedProductsFor(currentProduct, catalog=products){const seen=new Set([currentProduct?.slug]);return catalog.filter(p=>p?.slug&&!seen.has(p.slug)&&seen.add(p.slug))}" );
+ if(path==='/data/demo-prices.js')return js('export const demoPrices='+JSON.stringify(Object.fromEntries([...inventory()].map(([id,p])=>[id,p.cents])))+";export const money=cents=>'¥'+(cents/100).toFixed(2)" );
  if(path.startsWith('/product/')){
    const p=goods().find(p=>path.replace(/\/$/,'')==='/product/'+p.slug);
    return p?reply('text/html; charset=utf-8',renderPage({title:p.name_zh,description:p.tagline_zh})):reply('text/plain; charset=utf-8','商品已下架',404);

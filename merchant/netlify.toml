@@ -1,0 +1,19 @@
+[build]
+  command = "node build.mjs"
+  publish = "site"
+  functions = "cloud/functions"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[build.processing]
+  skip_processing = true
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["admin.html","admin.js"]
+
+[[redirects]]
+  from = "/photo/*"
+  to = "https://kikibuddy.netlify.app/photo/:splat"
+  status = 200

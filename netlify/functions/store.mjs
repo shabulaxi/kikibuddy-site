@@ -1,3 +1,4 @@
+import { authorized, execute } from '../../scripts/merchant-bridge.mjs';
 import { getStore } from '@netlify/blobs';
 import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
@@ -7,7 +8,7 @@ import { gate } from '../../scripts/catalog.mjs';
 import { pages, renderPage } from '../../scripts/pages.mjs';
 
 export const config = {
-  path: ['/', '/index.html', '/shop', '/shop/', '/shop.html', '/api/*', '/product/*', '/concept/*', '/policies/*', '/data/reviews.js'],
+  path: ['/', '/index.html', '/shop', '/shop/', '/shop.html', '/api/*', '/product/*', '/concept/*', '/policies/*', '/data/reviews.js','/data/products.js','/data/bundles.js','/data/demo-prices.js','/photo/*'],
   preferStatic: false
 };
 
@@ -20,6 +21,7 @@ function snapshot() {
 const seed = snapshot();
 function restore(data) {
   atomic(() => {
+    db.exec('DELETE FROM inventory.photos');
     for (const name of tables.slice().reverse()) db.exec('DELETE FROM '+name);
     for (const name of tables) {
       const rows = data[name];
@@ -45,16 +47,40 @@ async function run(request,context,store) {
   url.pathname = url.pathname.replace(/^(\/product\/[^/]+|\/policies\/[^/]+|\/concept\/[^/]+)\/index\.html$/, '$1');
   const method = request.method;
   const bytes = Buffer.from(await request.arrayBuffer());
-  if (bytes.length>12000) return Response.json({error:'表单过长'},{status:413});
+  const bridge=url.pathname==='/api/merchant-bridge';
+  if(bridge && (method!=='POST'||!authorized(request,bytes)))return new Response('Not found',{status:404});
+  if (bytes.length>(bridge?4200000:12000)) return Response.json({error:'表单过长'},{status:413});
   const headers = {...Object.fromEntries(request.headers),host:url.host};
-  const anonymous = !headers.cookie?.includes('kiki_session=') && !['/api/register','/api/recover','/api/login'].includes(url.pathname);
+  const anonymous = !bridge && !headers.cookie?.includes('kiki_session=') && !['/api/register','/api/recover','/api/login'].includes(url.pathname);
   for (let i=0;i<3;i++) {
     const prior = anonymous ? null : await store.getWithMetadata('shop-v1',{type:'json'});
     restore(prior ? prior.data : seed);
     const req = Object.assign(Readable.from([bytes]),{url:url.pathname+url.search,method,headers,socket:{remoteAddress:context.ip}});
     const out = new Headers();
     let status=200, body;
-    await gate(req,{
+    out.set('Cache-Control','private, no-store');
+    if(bridge){
+      let op;
+      try{
+        op=JSON.parse(bytes);
+        body=JSON.stringify(execute(op));
+        out.set('Content-Type','application/json');
+      }catch(err){
+        return Response.json({error:err.status?err.message:'操作失败，请核对内容'},{status:err.status||400});
+      }
+      if(op.action==='list')return new Response(body,{headers:out});
+      if(op.action==='save'){
+        for(const row of db.prepare('SELECT * FROM inventory.photos').all()){
+          await store.set('images/'+row.id,new Uint8Array(row.bytes),{metadata:{mime:row.mime},onlyIfNew:true});
+        }
+      }
+    }else if(/^\/photo\/[a-f0-9]{32}$/.test(url.pathname)){
+      const image=await store.getWithMetadata('images/'+url.pathname.slice(7),{type:'arrayBuffer'});
+      if(!image)return new Response('Missing',{status:404});
+      out.set('Content-Type',image.metadata.mime);
+      out.set('X-Content-Type-Options','nosniff');
+      return new Response(image.data,{headers:out});
+    }else await gate(req,{
       setHeader:(k,v)=>out.set(k,v),
       writeHead(code,h){ status=code; for(const [k,v] of Object.entries(h)) out.set(k,v); },
       end(value){ body=value; }

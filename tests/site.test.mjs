@@ -161,13 +161,13 @@ test('story, material and subscription videos keep compact pause controls on des
         await video.scrollIntoViewIfNeeded();
         assert.equal(await button.isVisible(), true, `${selector} needs a play control when paused`);
         const clickControl = () => viewport.width === 375 ? button.tap() : button.click();
-        let isSelectedAndPlaying = await wrapper.evaluate(element => element.classList.contains('is-playing'));
-        if (!isSelectedAndPlaying) {
-          if (!await video.evaluate(v => v.paused)) {
-            await clickControl();
-            await eventually(() => video.evaluate(v => v.paused), `${selector} should pause before starting at ${viewport.width}px`);
-          }
-          await clickControl();
+        // Three material clips share two playback slots. Wait for the scheduler
+        // before deciding whether the third needs explicit user intent.
+        if (selector.startsWith('#material-grid') && viewport.width === 1440) {
+          await eventually(() => page.locator('#material-grid video').evaluateAll(
+            clips => clips.filter(v => !v.paused && v.readyState >= 2).length === 2
+          ), 'Two material clips should start automatically');
+          if (await video.evaluate(v => v.paused)) await clickControl();
         }
         await eventually(() => video.evaluate(v => !v.paused && v.currentTime > 0 && v.closest('.video-media').classList.contains('is-playing')), `${selector} must play at ${viewport.width}px`);
         assert.equal(await button.isVisible(), true, `${selector} needs a visible pause control`);

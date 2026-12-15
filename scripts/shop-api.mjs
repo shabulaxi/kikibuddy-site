@@ -127,7 +127,9 @@ export async function shopApi(req,res,path) {
     } else {
       if(!uid) fail(401,'请先登录 / Sign in first');
       if(path==='/api/cart') {
-        const {sku,qty}=data;
+        const {sku,delta}=data;
+        const old=db.prepare('SELECT qty FROM cart WHERE uid=? AND sku=?').get(uid,field(data,'sku',100))?.qty||0;
+        const qty=delta===1||delta===-1 ? old+delta : data.qty;
         if(!catalog.has(sku)||!Number.isInteger(qty)||qty<0||qty>99) fail(400,'商品或数量无效 / Invalid item or quantity');
         if(qty && (catalog.get(sku).active===0||qty>catalog.get(sku).stock))fail(409,'库存不足或已下架');
         if(qty===0) db.prepare('DELETE FROM cart WHERE uid=? AND sku=?').run(uid,sku);

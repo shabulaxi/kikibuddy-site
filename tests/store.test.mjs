@@ -35,7 +35,7 @@ test('five formal product pages work in source and static builds with unique rel
         await page.locator('h1').waitFor();
         assert.equal(await page.locator('h1').textContent(), names[i]);
         assert.equal(await page.locator('.detail-points li').count(), 3);
-        assert.equal(await page.locator('.purchase-control').first().getAttribute('href'), `/shop.html?item=${slug}`);
+        assert.equal(await page.locator('.purchase-control').first().getAttribute('data-cart-add'), slug);
         assert.equal(await page.locator('.review-summary').count(), 0);
         assert.equal(await page.locator('#related-products .product-card').count(), 4);
         assert.equal(await page.locator(`#related-products a[href="/product/${slug}"]`).count(), 0);
@@ -175,7 +175,7 @@ test('mobile detail puts video before text and keeps purchase controls at the vi
     assert.ok(bar.y + bar.height >= 811 && bar.y < 812);
     assert.equal(await page.locator('html').evaluate(e => e.scrollWidth <= innerWidth), true);
     await page.locator('[data-language="en"]').click();
-    assert.deepEqual(await page.locator('.mobile-purchase a').allTextContents(), ['Demo purchase', 'Inquire to buy']);
+    assert.deepEqual(await page.locator('.mobile-purchase .purchase-control').allTextContents(), ['Add to cart', 'Inquire to buy']);
   } finally { await page.close(); }
 });
 
@@ -359,4 +359,32 @@ test('detail video uses the existing viewport controller and supports pause/resu
     await page.locator('.site-footer').scrollIntoViewIfNeeded();
     await page.waitForFunction(() => document.querySelector('.detail-media video').paused);
   } finally { await page.close(); }
+});
+
+test('add in place, update the cart drawer and navigate only on checkout', async () => {
+  const page = await browser.newPage({locale:'zh-CN', reducedMotion:'reduce'});
+  let qty = 0;
+  const sku = 'paw-nose-balm';
+  const url = base+'/product/'+sku;
+  try {
+    await page.route('**/api/*', route => {
+      if(route.request().method()==='POST'){
+        const body = route.request().postDataJSON();
+        assert.equal(body.sku,sku);
+        qty += body.delta;
+      }
+      return route.fulfill({json:{cart:qty?[{sku,qty,title:'爪鼻膏',unit:3900,image:'/assets/8c05addb232f7fd9.webp'}]:[]}});
+    });
+    await page.goto(url);
+    await page.locator('.detail-copy [data-cart-add]').first().click({timeout:5000});
+    await page.locator('.kb-notice button').click();
+    assert.equal(page.url(),url);
+    assert.equal(await page.locator('.kb-bottom strong').textContent(),'¥39.00');
+    await page.locator('[data-step="1"]').click();
+    await page.waitForFunction(()=>document.querySelector('.kb-bottom strong').textContent==='¥78.00');
+    assert.equal(page.url(),url);
+    assert.equal(await page.locator('.kb-bottom a').getAttribute('href'),'/shop.html#bag');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.kb-cart').isVisible(),false);
+  } finally {await page.close()}
 });

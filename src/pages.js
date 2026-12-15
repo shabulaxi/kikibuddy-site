@@ -1,3 +1,4 @@
+import {mountCart} from './cart.js';
 import { products, relatedProductsFor } from './data/products.js';
 import { concepts } from './data/concepts.js';
 import { reviews } from './data/reviews.js';
@@ -47,6 +48,7 @@ function render(lang) {
     main.innerHTML = `<article class="wrap policy-page"><a class="back-link" href="/">← KikiBuddy</a><p class="eyebrow">KIKIBUDDY / CUSTOMER CARE</p><h1>${e(localized(policy, 'title', lang))}</h1><p class="policy-subtitle">${e(policy.title_en)}</p><ul class="policy-body">${policyParagraphs(policy, lang).map(p => `<li>${e(p)}</li>`).join('')}</ul></article>`;
   }
   saveLanguage(lang);
+  mountCart(lang);
   document.querySelectorAll('[data-language]').forEach(b => b.addEventListener('click', () => render(b.dataset.language)));
   media.refresh();
 }

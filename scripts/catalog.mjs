@@ -97,5 +97,6 @@ export function gate(req,res,staticHandler,api){
    const p=goods().find(p=>path.replace(/\/$/,'')==='/product/'+p.slug);
    return p?reply('text/html; charset=utf-8',renderPage({title:p.name_zh,description:p.tagline_zh})):reply('text/plain; charset=utf-8','商品已下架',404);
  }
+ if(path==='/shop'||path==='/shop/')req.url=req.url.replace(/^\/shop\/?/,'/shop.html');
  return staticHandler(req,res);
 }

@@ -23,7 +23,7 @@ export function saveLanguage(lang) {
 const validPrice = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 export function renderPrice(item, lang) {
   const money = value => escapeHtml(new Intl.NumberFormat(lang === 'zh' ? 'zh-CN' : 'en', { style: 'currency', currency: item.currency || 'CNY' }).format(value));
-  if (!validPrice(item.price) && demoPrices[item.slug]) return `<span class="price-value">${lang === 'zh' ? '模拟价' : 'Demo'} ${money(demoPrices[item.slug])}</span>`;
+  if (!validPrice(item.price) && demoPrices[item.slug]) return `<span class="price-value">${lang === 'zh' ? '模拟价' : 'Demo'} ${money(demoPrices[item.slug]/100)}</span>`;
   if (!validPrice(item.price)) return `<span class="price-value price-pending">${ui(lang).pricePending}</span>`;
   return `<span class="price-value">${money(item.price)}</span>${validPrice(item.compareAtPrice) && item.compareAtPrice > item.price ? `<del class="compare-price">${money(item.compareAtPrice)}</del>` : ''}`;
 }
@@ -35,7 +35,7 @@ function safeUrl(value, relative = false) {
 export function renderPurchase(item, lang) {
   const url = safeUrl(item.buyUrl);
   if (validPrice(item.price) && url) return `<a class="purchase-control" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${ui(lang).buy}</a>`;
-  const checkout = item.stock===0 ? (lang==="zh"?"已售罄":"Sold out") : demoPrices[item.slug] ? `<a class="purchase-control" href="/shop.html?item=${encodeURIComponent(item.slug)}">${lang === 'zh' ? '模拟购买' : 'Demo purchase'}</a>` : '';
+  const checkout = item.stock===0 ? (lang==="zh"?"已售罄":"Sold out") : demoPrices[item.slug] ? `<button type="button" class="purchase-control" data-cart-add="${escapeHtml(item.slug)}">${lang === 'zh' ? '加入购物车' : 'Add to cart'}</button>` : '';
   const slug = typeof item.slug === 'string' && item.slug ? `?inquiryProduct=${encodeURIComponent(item.slug)}` : '';
   return `${checkout}<a class="purchase-control" href="/${slug}#inquiry">${ui(lang).inquire}</a>`;
 }

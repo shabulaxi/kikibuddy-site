@@ -77,7 +77,7 @@ export function gate(req,res,staticHandler,api){
    if(!user&&!['/api/login','/api/register','/api/recover'].includes(path))return reply('application/json','{"error":"请重新登录"}',401);
    return api(req,res,path);
  }
- if(['/login.html','/login.js','/market.css','/styles.css','/assets/8c05addb232f7fd9.webp'].includes(path)||/^\/fonts\/[\w.-]+\.woff2$/.test(path))return staticHandler(req,res);
+ if(['/login.html','/login.js','/recovery.js','/market.css','/styles.css','/assets/8c05addb232f7fd9.webp'].includes(path)||/^\/fonts\/[\w.-]+\.woff2$/.test(path))return staticHandler(req,res);
 
  if(!user)return redirect('/login.html?next='+encodeURIComponent(req.url));
 

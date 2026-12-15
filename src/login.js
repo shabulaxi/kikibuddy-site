@@ -1,14 +1,7 @@
+import {recover,registered} from './recovery.js';
+if(!recover()){
 const form=document.querySelector('#auth'), password=form.elements.password;
 const message=form.querySelector('[role=alert]');
-const recovery=new URLSearchParams(location.search).has('recover');
-if(recovery){
- form.querySelector('h1').textContent='重设密码';
- form.querySelector('.gold').textContent='确认重设';
- form.querySelector('#switch').style.display='none';
- form.querySelector('a').outerHTML='<label>恢复码<input required name="key" placeholder="账户页预先生成的一次性恢复码"></label><a href="/login.html">返回登录</a>';
- password.placeholder='输入新密码';
- password.autocomplete='new-password';
-}
 let register=false;
 document.querySelector('#switch').onclick=function(){
  register=!register;
@@ -16,7 +9,7 @@ document.querySelector('#switch').onclick=function(){
  form.elements.repeat.required=register;
  password.autocomplete=register?'new-password':'current-password';
  form.querySelector('h1').textContent=register?'创建账号':'欢迎回来';
- form.querySelector('.gold').textContent=register?'注册并进入':'登录';
+ form.querySelector('.gold').textContent=register?'创建账号':'登录';
  this.textContent=register?'已有账号？去登录':'没有账号？立即注册';
  message.textContent='';
 };
@@ -30,12 +23,16 @@ form.onsubmit=async ev=>{
  const button=form.querySelector('.gold');
  button.disabled=true;
  try{
-  const r=await fetch(recovery?'/api/recover':register?'/api/register':'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:form.elements.key?.value,email:form.elements.email.value,password:password.value,remember:form.elements.remember.checked})});
+  const r=await fetch(register?'/api/register':'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:form.elements.email.value,password:password.value,remember:form.elements.remember.checked})});
   const data=await r.json();
   if(!r.ok){message.textContent=data.error;return}
-  if(data.reset){location.replace('/login.html');return}
+
   const target=new URL(new URLSearchParams(location.search).get('next')||'/',location.origin);
 
-  location.replace(target.origin===location.origin?target.href:'/');
+  const next=target.origin===location.origin?target.href:'/';
+  if(data.key)return registered(data.key,next);
+  location.replace(next);
  }catch{message.textContent='连接失败，请稍后再试'}finally{button.disabled=false}
 };
+
+}

@@ -577,3 +577,12 @@ dialog.kb-cart{position:fixed;inset:0 0 0 auto;margin:0;padding:0;width:min(100v
  .product-page .kb-notice{bottom:calc(162px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:no-preference){.kb-mini:not([hidden]){animation:kb-rise .24s ease-out}}
+
+.entry [data-forgot],.entry #auth>a:not(.gold),.entry .copy-key{display:inline-block;color:#dfbf85;margin:0 0 14px;text-decoration:underline;text-underline-offset:5px}
+.entry #auth textarea[name=backup]{display:block;width:100%;background:#191915;padding:12px;border:1px solid #66573d;resize:none;margin-top:10px;box-sizing:border-box}
+.entry #auth textarea[name=backup],.market .security-code{font:15px/1.6 monospace;overflow-wrap:anywhere;color:#efd59c;user-select:all}
+.entry #auth>a.gold{display:block}
+.market .security-panel{max-width:600px}
+.market .security-panel [role=status]{white-space:pre-wrap;overflow-wrap:anywhere}
+.market .security-panel h2{font-size:23px;margin-bottom:16px}
+@media(max-width:800px){.entry:has([name=key]) aside,.entry:has([name=backup]) aside{display:none}.entry #auth input:not([type=checkbox]){font-size:16px}}

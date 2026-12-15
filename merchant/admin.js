@@ -1,3 +1,4 @@
+import {securityPanel} from './security.js';
 const e=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const money=cents=>'¥'+(cents/100).toFixed(2);
 const main=document.querySelector('main');
@@ -13,6 +14,11 @@ async function render(){
  data=await api('list');
  const tab=location.hash.slice(1)||'overview';
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('selected',a.hash==='#'+tab));
+ if(tab==='security'){
+  main.innerHTML='<h1>账户安全</h1><div id="security"></div>';
+  securityPanel(main.querySelector('#security'),true);
+  return;
+ }
  if(tab==='overview'){
  const sales=data.orders.filter(o=>['paid','shipped','complete'].includes(o.status));
  const sum=rows=>rows.reduce((n,o)=>n+o.total,0);

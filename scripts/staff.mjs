@@ -14,3 +14,5 @@ atomic(()=>{
  if(!migrated)db.exec(`INSERT INTO staff(login,hash,salt)
    SELECT email,hash,salt FROM accounts WHERE admin=1 AND disabled=0`);
 });
+
+if(!db.prepare('PRAGMA table_info(staff)').all().some(c=>c.name==='recovery'))db.exec('ALTER TABLE staff ADD COLUMN recovery TEXT');

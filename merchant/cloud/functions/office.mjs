@@ -1,3 +1,6 @@
+import {promisify} from 'node:util';
+import {scrypt} from 'node:crypto';
+const derive=promisify(scrypt);
 import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {getStore} from '@netlify/blobs';
@@ -18,7 +21,14 @@ export async function office(req,context,sessions,send=fetch){
  if(!post&&req.method!=='GET')return error('请求方式无效',405);
  const token=/(?:^|;\s*)__Host-kb_staff=([0-9a-f]{64})(?:;|$)/.exec(req.headers.get('cookie')||'')?.[1];
  const sessionKey=token&&'sessions/'+digest(token);
- if(post&&path==='/api/login'){
+ const stored=await sessions.getWithMetadata('owner-credential',{type:'json'});
+ const owner=stored?stored.data:{hash:credential,recovery:process.env.KIKI_MERCHANT_RECOVERY};
+ const version=digest(owner.hash);
+ const session=sessionKey&&await sessions.get(sessionKey,{type:'json'});
+ const signedIn=session?.expires>Date.now()&&session.version===version;
+ if(post&&['/api/login','/api/password','/api/recover','/api/recovery-key'].includes(path)){
+  const reset=path==='/api/recover',login=path==='/api/login';
+  if(!reset&&!login&&!signedIn)return error('请重新登录',401);
   const text=await req.text();
   if(text.length>2048)return error('表单过长',413);
   const bucket='limits/'+digest(context.ip||'unknown');
@@ -26,18 +36,34 @@ export async function office(req,context,sessions,send=fetch){
   const now=Date.now(),active=limit?.until>now;
   if(active&&limit.count>=8)return error('请一分钟后再试',429);
   const data=JSON.parse(text);
-  const hash=digest(String(data.password));
-  if(!timingSafeEqual(Buffer.from(hash,'hex'),Buffer.from(credential,'hex'))||String(data.email).trim().toLowerCase()!=='admin'){
+  const supplied=login?data.password:data.old;
+  const hash=reset?digest(String(data.key||'').trim()):owner.salt?
+    (await derive(String(supplied),owner.salt,64)).toString('hex'):digest(String(supplied));
+  const expected=reset?owner.recovery:owner.hash;
+  const valid=expected&&hash.length===expected.length&&timingSafeEqual(Buffer.from(hash),Buffer.from(expected));
+  if(!valid||((reset||login)&&String(data.email).trim().toLowerCase()!=='admin')){
    await sessions.setJSON(bucket,{count:active?limit.count+1:1,until:active?limit.until:now+60000});
-   return error('商家账号或密码错误',401);
+   return error(reset?'商家账号或恢复码错误':login?'商家账号或密码错误':'原密码不正确',login?401:403);
+  }
+  if(!login){
+   const backup=randomBytes(20).toString('hex');
+   const updated={...owner,recovery:digest(backup)};
+   if(path!=='/api/recovery-key'){
+    if(typeof data.password!=='string'||data.password.length<12||data.password.length>128||data.password===data.old)return error('请设置 12 至 128 位的新密码',400);
+    updated.salt=randomBytes(16).toString('hex');
+    updated.hash=(await derive(data.password,updated.salt,64)).toString('hex');
+   }
+   const write=await sessions.setJSON('owner-credential',updated,stored?{onlyIfMatch:stored.etag}:{onlyIfNew:true});
+   if(!write.modified)return error('账号信息已更新，请重新登录',409);
+   if(!reset&&path==='/api/password')await sessions.setJSON(sessionKey,{...session,version:digest(updated.hash)});
+   return Response.json({reset,key:backup},{headers});
   }
   const value=randomBytes(32).toString('hex');
-  await sessions.setJSON('sessions/'+digest(value),{expires:now+28800000,version:digest(credential)});
+  await sessions.setJSON('sessions/'+digest(value),{expires:now+28800000,version});
   if(sessionKey)await sessions.delete(sessionKey);
   return ok(value,28800);
  }
- const session=sessionKey&&await sessions.get(sessionKey,{type:'json'});
- if(!session||session.expires<=Date.now()||session.version!==digest(credential)){
+ if(!signedIn){
   if(path==='/')return new Response(null,{status:302,headers:{...headers,Location:'/login.html'}});
   return error('请使用商家账号登录',401);
  }

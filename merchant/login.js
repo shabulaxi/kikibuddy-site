@@ -1,3 +1,5 @@
+import {recover} from './recovery.js';
+if(!recover()){
 const form=document.querySelector('form');
 const password=form.elements.password;
 document.querySelector('#show').onclick=function(){
@@ -46,3 +48,5 @@ form.onsubmit=async event=>{
   button.textContent='登录工作台';
  }
 };
+
+}

@@ -1,3 +1,4 @@
+import {securityPanel} from './security.js';
 import {syncCart} from './cart.js';
 import {products} from './data/products.js';
 import {bundles} from './data/bundles.js';
@@ -44,7 +45,8 @@ function render(){
  }else if(tab==='profile'){
   main.innerHTML=heading(t('个人资料','Profile'))+`<div class="member-form"><form id="profile"><label>显示名称<input name="nickname" required value="${e(state.nickname)}"></label><button>更新昵称</button></form></div>`;
  }else if(tab==='security'){
-  main.innerHTML=heading(t('账户安全','Account security'))+`<div class="member-form"><form id="password"><label>原密码<input type="password" required name="old"></label><label>新密码<input type="password" required minlength="8" name="password"></label><button>修改密码</button></form><form id="key"><label>一次性恢复码<input type="password" name="old" required placeholder="输入当前密码"></label><button>生成并替换旧恢复码</button><p style="overflow-wrap:anywhere" role="status"></p></form></div>`;
+  main.innerHTML=heading(t('账户安全','Account security'))+'<div class="member-form"></div>';
+  securityPanel(main.querySelector('.member-form'));
  }else if(tab==='address'){
   const editing=state.addresses.find(i=>i.id===Number(main.dataset.edit));
   main.innerHTML=heading(t('收货地址','Address book'))+`<div class="member-form">
@@ -108,13 +110,6 @@ document.onclick=ev=>{
  act('cart',{sku:id,qty:action==='remove'?0:old+(action==='minus'?-1:1)});
 };
 main.onsubmit=async ev=>{ev.preventDefault();
-if(ev.target.getAttribute('id')==='key'){
- const form=ev.target;
- const r=await fetch('/api/recovery-key',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({old:form.elements.old.value})});
- const result=await r.json();form.reset();
- form.querySelector('p').textContent=result.key?'请单独保存，改密后失效。 '+result.key:result.error;
- return;
-}
 const data=Object.fromEntries(new FormData(ev.target));if(ev.target.getAttribute('id')==='review')act('review',{...data,rating:Number(data.rating)});else act(ev.target.dataset.form||ev.target.getAttribute('id'),{...data,id:Number(data.id)||null})};
 async function refresh(){
  try {await call('state');render()}

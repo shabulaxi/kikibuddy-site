@@ -3,6 +3,7 @@ import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 await mkdir('site',{recursive:true});
 for(const file of ['login.html','market.css'])await cp(file,'site/'+file);
+for(const file of ['recovery.js','security.js'])await cp('../src/'+file,'site/'+file);
 await cp('../src/styles.css','site/styles.css');
 for(const name of ['assets','fonts'])await cp('../public/'+name,'site/'+name,{recursive:true});
 const login=await readFile('login.js','utf8');

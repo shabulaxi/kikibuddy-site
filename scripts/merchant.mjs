@@ -12,6 +12,7 @@ const digest=text=>createHash('sha256').update(text).digest('hex');
 const port=Number(process.env.MERCHANT_PORT||5187);
 const host='127.0.0.1';
 const files=new Map([
+ ['/recovery.js','src/recovery.js'],['/security.js','src/security.js'],
  ['/login.html','merchant/login.html'],['/login.js','merchant/login.js'],
  ['/styles.css','src/styles.css'],['/market.css','merchant/market.css'],
  ['/','merchant/admin.html'],['/admin.js','merchant/admin.js']
@@ -42,14 +43,30 @@ const server=createServer(async(req,res)=>{
   const staff=db.prepare('SELECT staff_id FROM staff_sessions WHERE digest=? AND expires>?').get(sid,Date.now());
   const cookie=(v,age)=>res.setHeader('Set-Cookie','kb_staff='+v+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+age);
   if(path==='/favicon.ico'){res.writeHead(204);return res.end()}
-  if(path==='/api/login'&&req.method==='POST'){
+  if(['/api/login','/api/password','/api/recover','/api/recovery-key'].includes(path)&&req.method==='POST'){
+   const reset=path==='/api/recover',login=path==='/api/login';
+   if(!reset&&!login&&!staff)return send(401,{error:'请重新登录'});
    while(attempts.length&&attempts[0]<Date.now()-60000)attempts.shift();
    if(attempts.length>=12)return send(429,{error:'请稍后再试'});
    attempts.push(Date.now());
    const data=await body(req,path);
-   const account=db.prepare('SELECT * FROM staff WHERE login=?').get(String(data.email).trim().toLowerCase());
-   const hash=await derive(String(data.password),account?.salt||'unknown',64);
-   if(!account||!timingSafeEqual(hash,Buffer.from(account.hash,'hex')))return send(401,{error:'商家账号或密码错误'});
+   const account=reset||login?db.prepare('SELECT * FROM staff WHERE login=?').get(String(data.email).trim().toLowerCase()):db.prepare('SELECT * FROM staff WHERE id=?').get(staff.staff_id);
+   const hash=await derive(String(login?data.password:data.old),account?.salt||'unknown',64);
+   if(!account||(reset?account.recovery!==digest(String(data.key||'').trim()):!timingSafeEqual(hash,Buffer.from(account.hash,'hex'))))
+    return send(login?401:403,{error:reset?'商家账号或恢复码错误':login?'商家账号或密码错误':'原密码不正确'});
+   if(!login){
+    const backup=randomBytes(20).toString('hex');
+    const change=path!=='/api/recovery-key';
+    if(change&&(typeof data.password!=='string'||data.password.length<12||data.password.length>128||data.old===data.password))return send(400,{error:'请设置 12 至 128 位的新密码'});
+    const salt=change?randomBytes(16).toString('hex'):account.salt;
+    const next=change?(await derive(data.password,salt,64)).toString('hex'):account.hash;
+    atomic(()=>{
+     const r=db.prepare('UPDATE staff SET salt=?,hash=?,recovery=? WHERE id=? AND hash=? AND recovery IS ?').run(salt,next,digest(backup),account.id,account.hash,account.recovery);
+     if(!r.changes)throw Error();
+     if(change)db.prepare('DELETE FROM staff_sessions WHERE staff_id=? AND digest<>?').run(account.id,reset?'':sid);
+    });
+    return send(200,{reset,key:backup});
+   }
    const token=randomBytes(32).toString('hex');
    atomic(()=>{
     db.prepare('DELETE FROM staff_sessions WHERE expires<=? OR digest=?').run(Date.now(),sid);
@@ -59,7 +76,7 @@ const server=createServer(async(req,res)=>{
    cookie(token,28800);
    return send(200,{ok:true});
   }
-  const publicAsset=['/login.html','/login.js','/market.css','/styles.css','/assets/8c05addb232f7fd9.webp'].includes(path)||/^\/fonts\/[\w.-]+\.woff2$/.test(path);
+  const publicAsset=['/recovery.js','/login.html','/login.js','/market.css','/styles.css','/assets/8c05addb232f7fd9.webp'].includes(path)||/^\/fonts\/[\w.-]+\.woff2$/.test(path);
   if(!staff&&!publicAsset){
    if(path==='/'){res.writeHead(302,{Location:'/login.html'});return res.end()}
    return send(401,{error:'请使用商家账号登录'});

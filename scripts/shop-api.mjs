@@ -61,6 +61,7 @@ export async function shopApi(req,res,path) {
     if(req.headers.origin && new URL(req.headers.origin).host!==req.headers.host) fail(403,'Origin mismatch');
     rate(ip+':all',240);
     const data=await payload(req);
+    let backup;
     const cookie=(value,age)=>res.setHeader('Set-Cookie','kiki_session='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(hosted||process.env.KIKI_HTTPS==='1'?'; Secure':''));
     if(path==='/api/recover'||path==='/api/recovery-key'){
       rate(ip+':auth',40);
@@ -78,10 +79,11 @@ export async function shopApi(req,res,path) {
       atomic(()=>{
         const account=db.prepare('SELECT id FROM accounts WHERE email=? AND recovery=? AND disabled=0').get(email,key);
         if(!account)fail(403,'账号或恢复码错误');
-        db.prepare('UPDATE accounts SET recovery=NULL,salt=?,hash=? WHERE id=?').run(salt,hash.toString('hex'),account.id);
+        backup=randomBytes(20).toString('hex');
+        db.prepare('UPDATE accounts SET recovery=?,salt=?,hash=? WHERE id=?').run(digest(backup),salt,hash.toString('hex'),account.id);
         db.prepare('DELETE FROM sessions WHERE uid=?').run(account.id);
       });
-      return send(200,{reset:true});
+      return send(200,{reset:true,key:backup});
     } else if(['/api/register','/api/login'].includes(path)) {
       rate(ip+':auth',40);
       const email=field(data,'email',254).toLowerCase();
@@ -93,7 +95,8 @@ export async function shopApi(req,res,path) {
       const hash=await scrypt(password,salt,64);
       atomic(()=>{
         if(path==='/api/register') {
-          const r=db.prepare('INSERT OR IGNORE INTO accounts(email,hash,salt) VALUES(?,?,?)').run(email,hash.toString('hex'),salt);
+          backup=randomBytes(20).toString('hex');
+          const r=db.prepare('INSERT OR IGNORE INTO accounts(email,hash,salt,recovery) VALUES(?,?,?,?)').run(email,hash.toString('hex'),salt,digest(backup));
           if(!r.changes) fail(409,'账号已注册，请登录 / Please sign in');
           uid=Number(r.lastInsertRowid);
         } else {
@@ -154,6 +157,8 @@ export async function shopApi(req,res,path) {
           queueMail('KikiBuddy · 评价待审',catalog.get(sku).name_zh+' · '+rating+'/5\n'+msg);
         });
       } else if(path==='/api/password'){
+        rate(ip+':auth',40);
+        if(data.old===data.password)fail(400,'新密码不能与原密码相同');
         const account=db.prepare('SELECT * FROM accounts WHERE id=?').get(uid);
         const old=await scrypt(String(data.old),account.salt,64);
         if(!timingSafeEqual(old,Buffer.from(account.hash,'hex')))fail(403,'原密码不正确');
@@ -161,12 +166,13 @@ export async function shopApi(req,res,path) {
         const salt=randomBytes(16).toString('hex');
         const hash=await scrypt(data.password,salt,64);
         atomic(()=>{
-          if(!db.prepare('UPDATE accounts SET recovery=NULL,salt=?,hash=? WHERE id=? AND hash=?').run(salt,hash.toString('hex'),uid,account.hash).changes)fail(409,'请重新登录');
+          backup=randomBytes(20).toString('hex');
+          if(!db.prepare('UPDATE accounts SET recovery=?,salt=?,hash=? WHERE id=? AND hash=?').run(digest(backup),salt,hash.toString('hex'),uid,account.hash).changes)fail(409,'请重新登录');
           db.prepare('DELETE FROM sessions WHERE uid=? AND token<>?').run(uid,sid);
         });
       } else operate(path,uid,data);
     }
-    send(200,current(uid)); if(!hosted) void deliverMail().catch(console.error);
+    send(200,{...current(uid),key:backup}); if(!hosted) void deliverMail().catch(console.error);
   } catch(err) {
     if(!err.status) console.error('Shop API error',err.code || err.name);
     send(err.status||500,{error:err.status?err.message:'服务暂时不可用 / Service unavailable'});

@@ -69,11 +69,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const staticHandler = production
     ? createHandler(resolve(project, 'dist'))
     : createHandler(resolve(project, 'src'), resolve(project, 'public'));
-  const server = createServer((req,res) => {
-    const path = (req.url || '/').split('?')[0];
-    if (path.startsWith('/api/')) return shopApi(req,res,path);
-    return staticHandler(req,res);
-  });
+  const { gate } = await import('./catalog.mjs');
+  const server = createServer((req,res)=>gate(req,res,staticHandler,shopApi));
   server.on('error', error => { console.error(error.code === 'EADDRINUSE' ? `Port ${port} is in use. Stop the other preview or set PORT.` : error.message); process.exitCode = 1; });
   server.listen(port, process.env.KIKI_HOST || '127.0.0.1', () => { console.log(`\n  KikiBuddy ${production ? 'build' : 'source'} preview\n\n  Local: http://localhost:${server.address().port}/\n`); });
 }

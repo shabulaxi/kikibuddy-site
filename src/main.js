@@ -9,10 +9,10 @@ import { renderPrice, renderPurchase, renderProductCard, renderConceptCard, rend
       const asset = (path) => path;
       const copy = {
         zh: {
-          nav: { shop: '我的商店', collection: '系列', featured: '护理系列', story: '品牌故事', faq: '常见问题' },
+          nav: { shop: '会员中心', collection: '系列', featured: '护理系列', story: '品牌故事', faq: '常见问题' },
           hero: { eyebrow: '日常护理，静静发生', title: '给它的日常', subtitle: 'CARE, IN ITS QUIETEST FORM.', note: '为每一个被认真对待的日常，做得更简单一点。', cta: '探索护理系列', scroll: '向下探索' },
           marquee: '温和配方 · 清晰习惯 · 安静陪伴 · QUIET CARE · CONSIDERED DAILY ·',
-          featured: { eyebrow: '真实护理系列', title: '把照顾，变成<br>愿意重复的事。', intro: '五个真实产品，服务那些微小却重要的日常时刻。' },
+          featured: { eyebrow: '真实护理系列', title: '把照顾，变成<br>愿意重复的事。', intro: '护理系列，服务那些微小却重要的日常时刻。' },
           collection: { eyebrow: '全部系列 / THE COLLECTION', title: '照顾这件事，<br>不必复杂。', concept: '概念系列', real: '真实产品', view: '了解产品', placeholder: '价格待定', category: '产品分类', allCategories: '全部分类', search: '关键词搜索', searchPlaceholder: '搜索中文或英文产品名称', empty: '没有找到符合条件的产品，请尝试其他分类或关键词。' },
           scene: { eyebrow: 'CARE, IN MOTION', title: '手心的温度，<br>它知道。', copy: '护理不是一个任务。是你们之间，安静而熟悉的几分钟。' },
           story: { eyebrow: '我们的想法 / OUR POINT OF VIEW', title: '好的护理，<br>不需要被大声说出来。', copy1: 'KikiBuddy 从一个很简单的观察开始：最值得的照顾，通常发生在没人看见的时候。', copy2: '我们把配方、触感和使用方式都做得更清楚，让你把注意力留给它，而不是瓶子。' },
@@ -25,10 +25,10 @@ import { renderPrice, renderPurchase, renderProductCard, renderConceptCard, rend
           featuredButton: '了解产品', featuredPrice: '价格待定', featuredReal: 'KIKIBUDDY CARE', faqPlus: '展开答案'
         },
         en: {
-          nav: { shop: 'My shop', collection: 'Collection', featured: 'Care series', story: 'Our story', faq: 'FAQ' },
+          nav: { shop: 'Account', collection: 'Collection', featured: 'Care series', story: 'Our story', faq: 'FAQ' },
           hero: { eyebrow: 'EVERYDAY CARE, QUIETLY MADE', title: 'For their everyday', subtitle: 'CARE, IN ITS QUIETEST FORM.', note: 'A little more clarity for every ritual you choose to keep.', cta: 'Explore the collection', scroll: 'Scroll to explore' },
           marquee: 'QUIET CARE · CONSIDERED DAILY · SMALL RITUALS · 温和配方 · 安静陪伴 ·',
-          featured: { eyebrow: 'THE CARE SERIES', title: 'Make care a habit<br>you want to keep.', intro: 'Five real products for the small, important moments of everyday life.' },
+          featured: { eyebrow: 'THE CARE SERIES', title: 'Make care a habit<br>you want to keep.', intro: 'Care products for the small, important moments of everyday life.' },
           collection: { eyebrow: '全部系列 / THE COLLECTION', title: 'Care, made<br>uncomplicated.', concept: 'Concept', real: 'KikiBuddy original', view: 'View product', placeholder: 'Price on request', category: 'Category', allCategories: 'All categories', search: 'Search', searchPlaceholder: 'Search Chinese or English product names', empty: 'No products match. Try another category or keyword.' },
           scene: { eyebrow: 'CARE, IN MOTION', title: 'They feel<br>your hands.', copy: 'Care is not a task. It is a few quiet, familiar minutes between you.' },
           story: { eyebrow: 'OUR POINT OF VIEW', title: 'Good care<br>does not need a headline.', copy1: 'KikiBuddy began with a simple observation: the care that matters most often happens when no one is watching.', copy2: 'We make formulas, textures and routines clear, so your attention can stay with them, not the bottle.' },
@@ -46,6 +46,7 @@ import { renderPrice, renderPurchase, renderProductCard, renderConceptCard, rend
         ...concepts.map(product => ({ ...product, real: false }))
       ];
       const formalProducts = catalog;
+      document.querySelector("#bundles").hidden = bundles.length === 0;
       const materialMedia = [{"poster": "assets/5e46ecc43a3bf441.webp", "src": "video/loops/paw-balm-closeup-loop.mp4"}, {"poster": "assets/e97331f94250efc9.webp", "src": "video/loops/shampoo-use-loop.mp4"}, {"poster": "assets/be592431c05d4087.webp", "src": "video/loops/family-lineup-loop.mp4"}];
       const materials = [
         { zh: { title: '天然成分', sub: 'PLANT-LED', copy: '从宠物需要的触感出发，选择简单、可理解的成分。' }, en: { title: 'Natural ingredients', sub: 'PLANT-LED', copy: 'We start with the touch pets need, and ingredients you can understand.' } },
@@ -186,3 +187,5 @@ import { renderPrice, renderPurchase, renderProductCard, renderConceptCard, rend
       updateNavigation();
       observeReveals();
     })();
+
+window.addEventListener('pageshow',ev=>{if(ev.persisted)location.reload()});

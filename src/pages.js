@@ -51,3 +51,5 @@ function render(lang) {
 }
 bindReviewPhotos();
 render(getLanguage());
+
+window.addEventListener('pageshow',ev=>{if(ev.persisted)location.reload()});

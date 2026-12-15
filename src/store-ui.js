@@ -35,7 +35,7 @@ function safeUrl(value, relative = false) {
 export function renderPurchase(item, lang) {
   const url = safeUrl(item.buyUrl);
   if (validPrice(item.price) && url) return `<a class="purchase-control" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${ui(lang).buy}</a>`;
-  const checkout = demoPrices[item.slug] ? `<a class="purchase-control" href="/shop.html?item=${encodeURIComponent(item.slug)}">${lang === 'zh' ? '模拟购买' : 'Demo purchase'}</a>` : '';
+  const checkout = item.stock===0 ? (lang==="zh"?"已售罄":"Sold out") : demoPrices[item.slug] ? `<a class="purchase-control" href="/shop.html?item=${encodeURIComponent(item.slug)}">${lang === 'zh' ? '模拟购买' : 'Demo purchase'}</a>` : '';
   const slug = typeof item.slug === 'string' && item.slug ? `?inquiryProduct=${encodeURIComponent(item.slug)}` : '';
   return `${checkout}<a class="purchase-control" href="/${slug}#inquiry">${ui(lang).inquire}</a>`;
 }
@@ -111,7 +111,7 @@ export function bindReviewPhotos(root = document) {
 
 export function renderHeader(lang) {
   const t = ui(lang);
-  return `<a class="wordmark" href="/">KikiBuddy</a><nav class="site-nav" id="primary-navigation"><a href="/#collection" data-nav-target="collection">${t.collection}</a><a href="/#story" data-nav-target="story">${t.story}</a><a href="/#faq" data-nav-target="faq">${t.faq}</a></nav><div class="header-tools"><a class="shop-nav" href="/shop.html" >${lang === 'zh' ? '我的商店' : 'My shop'}</a><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="${t.menuOpen}"><span></span><span></span></button><div class="language" aria-label="Language"><button type="button" data-language="zh" aria-pressed="${lang === 'zh'}">中文</button><i aria-hidden="true"></i><button type="button" data-language="en" aria-pressed="${lang === 'en'}">EN</button></div></div>`;
+  return `<a class="wordmark" href="/">KikiBuddy</a><nav class="site-nav" id="primary-navigation"><a href="/#collection" data-nav-target="collection">${t.collection}</a><a href="/#story" data-nav-target="story">${t.story}</a><a href="/#faq" data-nav-target="faq">${t.faq}</a></nav><div class="header-tools"><a class="shop-nav" href="/shop.html" >${lang === 'zh' ? '会员中心' : 'Account'}</a><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="${t.menuOpen}"><span></span><span></span></button><div class="language" aria-label="Language"><button type="button" data-language="zh" aria-pressed="${lang === 'zh'}">中文</button><i aria-hidden="true"></i><button type="button" data-language="en" aria-pressed="${lang === 'en'}">EN</button></div></div>`;
 }
 export function bindMobileNavigation(root = document) {
   const header = root.querySelector('.site-header');

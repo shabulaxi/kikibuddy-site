@@ -11,7 +11,7 @@ const lang=getLanguage(),t=(zh,en)=>lang==='zh'?zh:en;
 let state, busy=false;
 async function call(action,data){
  const r=await fetch('/api/'+action,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{});
- if(r.status===401)location.replace('/login.html');
+ if(r.status===401){location.replace('/login.html?next='+encodeURIComponent(location.pathname+location.search+location.hash));throw Error('请先登录')}
  const result=await r.json();
  if(!r.ok)throw Error(result.error);
  state=result;
@@ -78,11 +78,17 @@ if(ev.target.id==='key'){
  return;
 }
 const data=Object.fromEntries(new FormData(ev.target));if(ev.target.getAttribute('id')==='review')act('review',{...data,rating:Number(data.rating)});else act(ev.target.getAttribute('id'),{...data,id:Number(data.id)||null})};
-await call('state');
+async function refresh(){
+ try {await call('state');render()}
+ catch(error){
+  main.innerHTML='<h1>购物袋暂时无法加载</h1><p>请检查网络连接，稍后重试。</p><button class="gold">重新加载</button>　<a href="/login.html?next=/shop">重新登录</a>';
+  main.querySelector('button').onclick=refresh;
+ }
+}
 if(q.has('review')&&!location.hash)location.hash='review';
-window.onhashchange=async()=>{await call('state');render();scrollTo(0,0)};
-window.addEventListener('focus',async()=>{if(!busy&&['#messages','#orders'].includes(location.hash)){await call('state');render()}});
-render();
+window.onhashchange=async()=>{await refresh();scrollTo(0,0)};
+window.addEventListener('focus',async()=>{if(!busy&&['#messages','#orders'].includes(location.hash)){await refresh()}});
+await refresh();
 
 main.oninput=ev=>{
  if(!['find','sort'].includes(ev.target.id))return;

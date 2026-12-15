@@ -1,4 +1,4 @@
-import {db} from './shop-db.mjs';
+import {db,hosted} from './shop-db.mjs';
 import {products,relatedProductsFor} from '../src/data/products.js';
 import {demoPrices,money} from '../src/data/demo-prices.js';
 import {bundles} from '../src/data/bundles.js';
@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {renderPage} from './pages.mjs';
 
 const folder=process.env.KIKI_DATABASE?dirname(resolve(process.env.KIKI_DATABASE)):fileURLToPath(new URL('../.local/',import.meta.url));
-db.prepare('ATTACH DATABASE ? AS inventory').run(resolve(folder,'products.sqlite'));
+db.prepare('ATTACH DATABASE ? AS inventory').run(hosted ? ':memory:' : resolve(folder,'products.sqlite'));
 db.exec('CREATE TABLE IF NOT EXISTS inventory.goods(sku TEXT PRIMARY KEY, info TEXT, cents INTEGER, stock INTEGER, active INTEGER); CREATE TABLE IF NOT EXISTS inventory.photos(id TEXT PRIMARY KEY, mime TEXT, bytes BLOB)');
 if(!db.prepare('PRAGMA table_info(accounts)').all().some(c=>c.name==='admin')) db.exec('ALTER TABLE accounts ADD COLUMN admin INTEGER DEFAULT 0');
 for(const p of products) db.prepare('INSERT OR IGNORE INTO inventory.goods VALUES(?,?,?,?,1)').run(p.slug,JSON.stringify(p),demoPrices[p.slug],100);

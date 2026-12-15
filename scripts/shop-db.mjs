@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 import nodemailer from 'nodemailer';
 
 export const recipient = '2559972398@qq.com';
-const path = process.env.KIKI_DATABASE || fileURLToPath(new URL('../.local/shop.sqlite', import.meta.url));
-mkdirSync(dirname(resolve(path)), { recursive: true });
+export const hosted = !!process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.KIKI_CLOUD === '1';
+const path = hosted ? ':memory:' : process.env.KIKI_DATABASE || fileURLToPath(new URL('../.local/shop.sqlite', import.meta.url));
+if (!hosted) mkdirSync(dirname(resolve(path)), { recursive: true });
 export const db = new DatabaseSync(path);
 db.exec(`
   PRAGMA journal_mode=WAL;
@@ -72,4 +73,4 @@ export async function deliverMail() {
     }
   } finally { active = false; }
 }
-setInterval(() => deliverMail().catch(console.error),15000).unref();
+if (!hosted) setInterval(() => deliverMail().catch(console.error),15000).unref();

@@ -3,4 +3,12 @@
   publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "22"
+  NODE_VERSION = "24"
+
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["nodemailer"]
+  included_files = ["src/index.html", "src/shop.html"]
+
+[build.processing]
+  skip_processing = true

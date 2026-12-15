@@ -1,7 +1,7 @@
 import {member,place,operate} from './operations.mjs';
 import { randomBytes, createHash, timingSafeEqual, scrypt as derive } from 'node:crypto';
 import { promisify } from 'node:util';
-import { db, atomic, queueMail, deliverMail } from './shop-db.mjs';
+import { db, atomic, queueMail, deliverMail, hosted } from './shop-db.mjs';
 import { money } from '../src/data/demo-prices.js';
 
 import { inventory, goods } from './catalog.mjs';
@@ -61,7 +61,7 @@ export async function shopApi(req,res,path) {
     if(req.headers.origin && new URL(req.headers.origin).host!==req.headers.host) fail(403,'Origin mismatch');
     rate(ip+':all',240);
     const data=await payload(req);
-    const cookie=(value,age)=>res.setHeader('Set-Cookie','kiki_session='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(process.env.KIKI_HTTPS==='1'?'; Secure':''));
+    const cookie=(value,age)=>res.setHeader('Set-Cookie','kiki_session='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(hosted||process.env.KIKI_HTTPS==='1'?'; Secure':''));
     if(path==='/api/recover'||path==='/api/recovery-key'){
       rate(ip+':auth',40);
       if(path==='/api/recovery-key'){
@@ -164,7 +164,7 @@ export async function shopApi(req,res,path) {
         });
       } else operate(path,uid,data);
     }
-    send(200,current(uid)); void deliverMail().catch(console.error);
+    send(200,current(uid)); if(!hosted) void deliverMail().catch(console.error);
   } catch(err) {
     if(!err.status) console.error('Shop API error',err.code || err.name);
     send(err.status||500,{error:err.status?err.message:'服务暂时不可用 / Service unavailable'});

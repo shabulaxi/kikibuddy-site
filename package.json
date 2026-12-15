@@ -21,6 +21,7 @@
     "@playwright/test": "^1.65.1"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.13",
     "nodemailer": "^10.6.7"
   }
 }

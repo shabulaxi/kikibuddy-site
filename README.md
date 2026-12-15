@@ -1,29 +1,21 @@
 # KikiBuddy · 宠物护理
 
-一个以视频和安静日常护理为主题的中英双语展示网站，使用原生 HTML、CSS 和 JavaScript。无需框架和运行时依赖。
+一个以视频和安静日常护理为主题的中英双语展示网站，使用原生 HTML、CSS 和 JavaScript。浏览器端无需框架。服务端使用 Node.js、SQLite 和 Nodemailer。
 
 线上地址：[KikiBuddy 奇奇伙伴](https://kikibuddy.netlify.app/)。
 
-## 本地打开
+## 本地商店
+使用 Node.js 24，首次运行 `npm install`。双击「启动商店.cmd」并打开 http://localhost:5186/ 。也可以从项目目录运行 `npm run dev`，使用终端显示的网址。
 
-安装 Node.js 22 或更新版本，在项目目录运行：
+导航栏「我的商店」提供注册、登录、购物车和模拟订单。商品与套装标明模拟价格，所有付款均为演示。商品视频画面可打开详情，角落播放键控制视频。订阅、购买咨询、评价投稿和模拟订单均写入 SQLite。数据库保存在 `.local/shop.sqlite`，与网页目录分开；备份时请先关闭服务，备份整个 `.local` 目录。
 
-```sh
-npm run dev
-```
+## 邮箱通知
+通知收件人为 2559972398@qq.com。在 QQ 邮箱中开启 SMTP 并生成授权码，双击「配置QQ邮箱.cmd」并按提示在本机输入。向导会向本人邮箱试发一封邮件，成功后保存配置，商店自动读取。也可以将 `.env.example` 复制为 `.env`，只在本机填写 `SMTP_PASS`，然后重启。使用其他发信账户时也要设置 SMTP_HOST、SMTP_PORT 和 SMTP_USER。邮箱授权码只用于服务器发信，请勿放入前端或提交到 Git。
 
-按住 Ctrl 点击终端显示的 `http://localhost:5173/`。`npm run dev:kiki` 也可以使用。若端口被占用，先停止旧的预览，或设置 `PORT` 环境变量。
+订阅、咨询、待审评价和模拟订单均会生成一条商家通知。邮件和业务记录在同一个数据库事务中保存。队列会在服务运行期间投递，无授权码时保留待发，发送失败后重试。sent 表示 SMTP 服务器已接受邮件。订阅保存邮箱并通知商家，群发营销邮件需要单独运营。
 
-## 构建与部署
-
-```sh
-npm run build
-npm run preview
-```
-
-构建输出在 `dist/`。这个文件夹包含所有页面、图片和视频，可以上传至 Netlify Drop 或任何静态托管服务。`dist/` 由构建生成，不提交到 Git。
-
-通过 GitHub 自动更新 Netlify：在现有 Netlify 项目的部署设置中选择关联 Git 仓库，授权 GitHub 并选择本仓库与 `main` 分支。项目已提供 `netlify.toml`，构建命令是 `npm run build`，发布目录是 `dist`。完成关联后，推送代码即可触发构建。关联需要在你自己的 Netlify 账号内完成。
+## 部署
+运行 `npm run build` 更新 dist，再以 `npm run preview` 启动带 API 的生产目录预览。完整商店需要常驻 Node 进程和可持久写入的磁盘；原 Netlify 静态部署仅托管页面。部署到 Node 主机时，设置 KIKI_DATABASE 为持久卷路径、KIKI_HOST 为监听地址，用 HTTPS 反向代理访问并设置 KIKI_HTTPS=1。
 
 ## 修改网站
 
@@ -56,7 +48,7 @@ npm run preview
 
 ## 验证
 
-网站预览与构建不需要 npm 依赖。运行自动化检查时安装测试依赖与 Chromium：
+首次运行请安装 npm 依赖。运行自动化检查时安装测试依赖与 Chromium：
 
 ```sh
 npm ci
@@ -71,12 +63,6 @@ npm test
 
 详情页路径为 `/product/<slug>`，政策页为 `/policies/privacy`、`/policies/returns`、`/policies/shipping` 和 `/policies/terms`。本地预览与静态构建均生成这些直达页面。
 
-价格和下单链接均由 `src/data/products.js` 与 `src/data/bundles.js` 驱动；价格未填时显示待定，购买链接未填时按钮不可用。产品描述只录入已确认的包装信息；用法未确认时提示阅读产品标签，不代填剂量或频率。评价数据初始为空，不显示评分统计；只录入真实顾客提供的评分、文字、日期和照片。
-
-政策文案保留来源稿里的 `[30]`、`[客服邮箱]` 等占位符，正式使用前请填为实际条款。页脚会显示客服邮箱 `hello@kikibuddy.co`。评价入口使用该邮箱的主题预填邮件链接。
-
-## 展示范围与许可
-
-这是静态展示项目。商品价格与购买链接尚未配置；政策原稿中的时限、邮箱及管辖地占位符需要按实际经营信息填写。评价区当前没有真实评价。订阅表单仅做前端演示，没有发送邮件或保存数据的后端。
+模拟价格在 `src/data/demo-prices.js`。公开评价只展示已核实内容，访客提交的评价保存为待审。政策条款的经营信息按实际情况补齐。
 
 代码采用 [MIT](LICENSE) 许可证；品牌、产品文案与图片视频素材的许可范围见 [NOTICE](NOTICE.md)。

@@ -19,6 +19,13 @@ for (const page of pages) {
   await mkdir(folder, { recursive: true });
   await writeFile(resolve(folder, 'index.html'), renderPage(page));
 }
-await rm(output, { recursive: true, force: true });
-await rename(staging, output);
+try {
+  await rm(output, { recursive: true, force: true });
+  await rename(staging, output);
+} catch (error) {
+  // Windows can keep an otherwise empty dist directory open in a terminal.
+  if (error.code !== 'EBUSY') throw error;
+  await cp(staging, output, { recursive: true, force: true });
+  await rm(staging, { recursive: true, force: true });
+}
 console.log('KikiBuddy build ready: dist/');

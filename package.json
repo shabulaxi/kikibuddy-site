@@ -18,5 +18,8 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1"
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.7"
   }
 }

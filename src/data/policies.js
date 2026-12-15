@@ -44,19 +44,17 @@ export const policies = [
     "title_zh": "隐私政策",
     "title_en": "Privacy Policy",
     "zh": [
-      "表单信息：咨询购买表单会收集您填写的姓名、联系方式、咨询产品和留言；订阅表单会在本地校验您输入的邮箱地址。请勿在表单中填写支付信息。",
-      "信息用途：咨询表单提交的信息通过 Netlify Forms 发送给站点运营者，用于回复您的咨询。网站不会因填写订阅表单而承诺您已加入邮件列表。",
-      "语言偏好：网站会将您选择的语言保存在当前浏览器的 localStorage 中，以便下次访问时继续使用该语言。",
-      "您的权利：可通过 {{serviceEmail}} 联系我们，查询、更正或删除咨询表单中提交的个人信息。",
-      "当前网站不提供购物车、账户登录、结账或支付功能。",
+      "账号邮箱、订阅、购买咨询、待审评价、购物车及模拟订单存入商店数据库。密码经加盐派生后保存。",
+      "提交订阅、咨询、评价和模拟订单时，商店会向运营邮箱发送通知。评价经审核后方可公开。请勿提交支付资料。",
+      "模拟购买仅供演示。联系 {{serviceEmail}} 可申请删除资料或取消订阅。",
+      "语言偏好保存在当前浏览器。登录会话使用 Cookie。",
       "本政策更新时将在本页公示。"
     ],
     "en": [
-      "Forms: the purchase inquiry form asks for your name, contact details, selected product and message. The subscription form validates the email address you enter in your browser. Do not submit payment details through these forms.",
-      "Use and handling: purchase inquiry submissions are sent to the site operator through Netlify Forms so we can respond. Entering an email in the subscription form does not mean that you have been added to a mailing list.",
-      "Language preference: the site saves your selected language in this browser's localStorage so it can be used on your next visit.",
-      "Your rights: contact us at {{serviceEmail}} to request access to, correction of, or deletion of personal information submitted through the inquiry form.",
-      "This site currently has no shopping cart, account login, checkout or payment features.",
+      "Account emails, subscriptions, inquiries, pending reviews, carts and demo orders are stored in the shop database. Passwords are salted and hashed.",
+      "Subscriptions, inquiries, reviews and demo orders generate an email notification to the operator. Reviews require approval before publication.",
+      "Checkout is a simulation. Do not submit payment details. Contact {{serviceEmail}} for deletion or unsubscribe requests.",
+      "The browser stores your language preference and a session cookie.",
       "Updates to this policy will be posted on this page."
     ]
   },

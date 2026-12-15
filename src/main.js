@@ -9,7 +9,7 @@ import { renderPrice, renderPurchase, renderProductCard, renderConceptCard, rend
       const asset = (path) => path;
       const copy = {
         zh: {
-          nav: { collection: '系列', featured: '护理系列', story: '品牌故事', faq: '常见问题' },
+          nav: { shop: '我的商店', collection: '系列', featured: '护理系列', story: '品牌故事', faq: '常见问题' },
           hero: { eyebrow: '日常护理，静静发生', title: '给它的日常', subtitle: 'CARE, IN ITS QUIETEST FORM.', note: '为每一个被认真对待的日常，做得更简单一点。', cta: '探索护理系列', scroll: '向下探索' },
           marquee: '温和配方 · 清晰习惯 · 安静陪伴 · QUIET CARE · CONSIDERED DAILY ·',
           featured: { eyebrow: '真实护理系列', title: '把照顾，变成<br>愿意重复的事。', intro: '五个真实产品，服务那些微小却重要的日常时刻。' },
@@ -25,7 +25,7 @@ import { renderPrice, renderPurchase, renderProductCard, renderConceptCard, rend
           featuredButton: '了解产品', featuredPrice: '价格待定', featuredReal: 'KIKIBUDDY CARE', faqPlus: '展开答案'
         },
         en: {
-          nav: { collection: 'Collection', featured: 'Care series', story: 'Our story', faq: 'FAQ' },
+          nav: { shop: 'My shop', collection: 'Collection', featured: 'Care series', story: 'Our story', faq: 'FAQ' },
           hero: { eyebrow: 'EVERYDAY CARE, QUIETLY MADE', title: 'For their everyday', subtitle: 'CARE, IN ITS QUIETEST FORM.', note: 'A little more clarity for every ritual you choose to keep.', cta: 'Explore the collection', scroll: 'Scroll to explore' },
           marquee: 'QUIET CARE · CONSIDERED DAILY · SMALL RITUALS · 温和配方 · 安静陪伴 ·',
           featured: { eyebrow: 'THE CARE SERIES', title: 'Make care a habit<br>you want to keep.', intro: 'Five real products for the small, important moments of everyday life.' },
@@ -75,7 +75,7 @@ import { renderPrice, renderPurchase, renderProductCard, renderConceptCard, rend
         categorySelect.innerHTML = `<option value="all">${copy[language].collection.allCategories}</option>${categories.map(category => `<option value="${category.key}">${category[language]}</option>`).join('')}`;
         categorySelect.value = categoryFilter;
       };
-      const renderFeatured = () => { const target = document.getElementById('featured-list'); target.innerHTML = formalProducts.map((product) => { return `<article class="feature reveal"><div class="feature-image">${productVideo(product, language, 'auto', product.lifestyle)}</div><div class="feature-copy"><p class="eyebrow">${copy[language].featuredReal} · ${product.category[language]}</p><h3>${product.name_zh}<small>${product.name_en}</small></h3><p class="feature-description">${product[language === 'zh' ? 'tagline_zh' : 'tagline_en']}</p><ul class="benefits">${product.points.map(point => `<li>${point[language]}</li>`).join('')}</ul><div class="price-line"><span>${renderPrice(product, language)}</span><a href="/product/${encodeURIComponent(product.slug)}">${copy[language].featuredButton} ↗</a></div>${renderPurchase(product, language)}</div></article>`; }).join(''); observeReveals(); };
+      const renderFeatured = () => { const target = document.getElementById('featured-list'); target.innerHTML = formalProducts.map((product) => { return `<article class="feature reveal"><div class="feature-image">${productVideo(product, language, 'auto', product.lifestyle, true)}</div><div class="feature-copy"><p class="eyebrow">${copy[language].featuredReal} · ${product.category[language]}</p><h3>${product.name_zh}<small>${product.name_en}</small></h3><p class="feature-description">${product[language === 'zh' ? 'tagline_zh' : 'tagline_en']}</p><ul class="benefits">${product.points.map(point => `<li>${point[language]}</li>`).join('')}</ul><div class="price-line"><span>${renderPrice(product, language)}</span><a href="/product/${encodeURIComponent(product.slug)}">${copy[language].featuredButton} ↗</a></div>${renderPurchase(product, language)}</div></article>`; }).join(''); observeReveals(); };
       const renderProducts = () => {
         const target = document.getElementById('product-track');
         const filtered = products.filter(product => {
@@ -125,7 +125,7 @@ import { renderPrice, renderPurchase, renderProductCard, renderConceptCard, rend
       const observer = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => entries.forEach((entry) => { if (entry.isIntersecting) { entry.target.classList.add('is-visible'); observer.unobserve(entry.target); } }), { threshold: .12 }) : null;
       const observeReveals = () => document.querySelectorAll('.reveal:not(.is-visible)').forEach((node) => observer ? observer.observe(node) : node.classList.add('is-visible'));
       document.querySelectorAll('[data-language]').forEach((button) => button.addEventListener('click', () => setLanguage(button.dataset.language)));
-      document.getElementById('subscribe-form').addEventListener('submit', (event) => { event.preventDefault(); const email = document.getElementById('email'); const message = document.getElementById('form-message'); if (!email.value.trim() || !email.validity.valid) { message.textContent = copy[language].subscribe.error; email.focus(); return; } message.textContent = copy[language].subscribe.success; email.value = ''; });
+      document.getElementById('subscribe-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const email = document.getElementById('email'); const message = document.getElementById('form-message'); const button = form.querySelector('[type="submit"]'); message.dataset.state = 'error'; if (!email.value.trim() || !email.validity.valid) { message.textContent = copy[language].subscribe.error; email.focus(); return; } button.disabled = true; message.textContent = ''; try { const body = JSON.stringify(Object.fromEntries(new FormData(form))); const response = await fetch('/api/newsletter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }); if (!response.ok) throw new Error(`Form returned ${response.status}`); message.dataset.state = 'success'; message.textContent = copy[language].subscribe.success; form.reset(); } catch { message.textContent = language === 'zh' ? '提交失败，请稍后重试。' : 'Submission failed. Please try again.'; } finally { button.disabled = false; } });
       const heroImage = document.querySelector('.hero-media .video-media'); let scrollTick = false; window.addEventListener('scroll', () => { if (!scrollTick) { window.requestAnimationFrame(() => { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { scrollTick = false; return; } const amount = Math.min(window.scrollY / Math.max(window.innerHeight, 1), 1); heroImage.style.transform = `scale(${1.03 + amount * .055})`; heroImage.style.filter = `brightness(${.6 - amount * .08})`; scrollTick = false; }); scrollTick = true; } }, { passive: true });
       const inquiryForm = document.getElementById('inquiry-form');
       const inquiryStatus = document.getElementById('inquiry-status');
@@ -148,9 +148,9 @@ import { renderPrice, renderPurchase, renderProductCard, renderConceptCard, rend
         submit.disabled = true;
         inquiryStatus.textContent = '';
         try {
-          const body = new URLSearchParams([...new FormData(inquiryForm)].filter(([key]) => key !== 'bot-field'));
-          const response = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
-          if (!response.ok) throw new Error(`Netlify form returned ${response.status}`);
+          const body = JSON.stringify(Object.fromEntries(new FormData(inquiryForm)));
+          const response = await fetch('/api/inquiry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+          if (!response.ok) throw new Error(`Form returned ${response.status}`);
           inquiryStatus.dataset.state = 'success';
           inquiryStatus.textContent = copy[language].inquiry.success;
           inquiryForm.reset();

@@ -326,7 +326,7 @@ test('mobile hero waits for tap and card taps toggle without horizontal overflow
     await eventually(() => hero.evaluate(v => !v.paused && v.currentTime > 0), 'mobile hero tap must play');
     await page.locator('#collection-viewport').scrollIntoViewIfNeeded();
     const card = page.locator('#product-track .product-card').first();
-    await card.locator('.product-card-image').tap({ position: { x: 50, y: 50 } });
+    await card.locator('[data-video-button]').tap();
     await eventually(() => card.locator('video').evaluate(v => !v.paused), 'card tap must play');
     await card.locator('[data-video-button]').tap();
     await eventually(() => card.locator('video').evaluate(v => v.paused), 'second tap must pause');

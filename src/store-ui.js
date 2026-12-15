@@ -1,3 +1,4 @@
+import { demoPrices, money } from './data/demo-prices.js';
 import { products } from './data/products.js';
 import { policies } from './data/policies.js';
 
@@ -22,6 +23,7 @@ export function saveLanguage(lang) {
 const validPrice = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 export function renderPrice(item, lang) {
   const money = value => escapeHtml(new Intl.NumberFormat(lang === 'zh' ? 'zh-CN' : 'en', { style: 'currency', currency: item.currency || 'CNY' }).format(value));
+  if (!validPrice(item.price) && demoPrices[item.slug]) return `<span class="price-value">${lang === 'zh' ? '模拟价' : 'Demo'} ${money(demoPrices[item.slug])}</span>`;
   if (!validPrice(item.price)) return `<span class="price-value price-pending">${ui(lang).pricePending}</span>`;
   return `<span class="price-value">${money(item.price)}</span>${validPrice(item.compareAtPrice) && item.compareAtPrice > item.price ? `<del class="compare-price">${money(item.compareAtPrice)}</del>` : ''}`;
 }
@@ -33,13 +35,18 @@ function safeUrl(value, relative = false) {
 export function renderPurchase(item, lang) {
   const url = safeUrl(item.buyUrl);
   if (validPrice(item.price) && url) return `<a class="purchase-control" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${ui(lang).buy}</a>`;
+  const checkout = demoPrices[item.slug] ? `<a class="purchase-control" href="/shop.html?item=${encodeURIComponent(item.slug)}">${lang === 'zh' ? '模拟购买' : 'Demo purchase'}</a>` : '';
   const slug = typeof item.slug === 'string' && item.slug ? `?inquiryProduct=${encodeURIComponent(item.slug)}` : '';
-  return `<a class="purchase-control" href="/${slug}#inquiry">${ui(lang).inquire}</a>`;
+  return `${checkout}<a class="purchase-control" href="/${slug}#inquiry">${ui(lang).inquire}</a>`;
 }
 
-export function productVideo(product, lang, mode = 'auto', poster = product.image) {
-  if (!product.video_mp4 && !product.video_webm) return `<div class="video-media video-media--poster" data-mode="poster"><img src="${escapeHtml(poster)}" alt="${escapeHtml(localized(product, 'name', lang))}" loading="lazy" decoding="async"></div>`;
-  return kikiVideo(poster, product.video_mp4, mode, localized(product, 'name', lang), '', 1, product.video_webm);
+function videoLink(product, lang) {
+  return `<a class="product-media-link" href="/${product.isConcept ? 'concept' : 'product'}/${encodeURIComponent(product.slug)}" aria-label="${escapeHtml(localized(product, 'name', lang))}"></a>`;
+}
+export function productVideo(product, lang, mode = 'auto', poster = product.image, link = mode === 'card') {
+  const target = link ? videoLink(product, lang) : '';
+  if (!product.video_mp4 && !product.video_webm) return `<div class="video-media video-media--poster" data-mode="poster"><img src="${escapeHtml(poster)}" alt="${escapeHtml(localized(product, 'name', lang))}" loading="lazy" decoding="async">${target}</div>`;
+  return kikiVideo(poster, product.video_mp4, mode, localized(product, 'name', lang), '', 1, product.video_webm).replace('</div>', target + '</div>');
 }
 export function renderProductCard(product, lang) {
   const category = escapeHtml(product.category?.[lang] || ui(lang).care);
@@ -69,7 +76,7 @@ export function renderReviews(reviews, lang, productSlug = null) {
   const all = reviews.filter(r => (!productSlug || r.productSlug === productSlug) && typeof r.rating === 'number' && r.rating >= 0 && r.rating <= 5 && r.author && r[`text_${lang}`]).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const visible = productSlug ? all : all.slice(0, 6);
   const average = all.length ? (all.reduce((sum, r) => sum + r.rating, 0) / all.length).toFixed(1) : null;
-  return `<div class="review-toolbar">${all.length ? `<div class="review-summary"><strong>${average}</strong>${stars(Number(average))}<span>${all.length} ${ui(lang).count}</span></div>` : ''}<a class="ghost-button review-write" href="mailto:hello@kikibuddy.co?subject=${encodeURIComponent(productSlug ? `KikiBuddy review: ${productSlug}` : 'KikiBuddy review')}">${ui(lang).write} ↗</a></div>${visible.length ? `<div class="review-grid">${visible.map(r => {
+  return `<div class="review-toolbar">${all.length ? `<div class="review-summary"><strong>${average}</strong>${stars(Number(average))}<span>${all.length} ${ui(lang).count}</span></div>` : ''}<a class="ghost-button review-write" href="/shop.html?review=${encodeURIComponent(productSlug || products[0].slug)}">${ui(lang).write} ↗</a></div>${visible.length ? `<div class="review-grid">${visible.map(r => {
     const product = products.find(p => p.slug === r.productSlug);
     const photos = (r.photos || []).map(p => safeUrl(p, true)).filter(Boolean).slice(0, 3);
     return `<article class="review">${stars(r.rating)}${!productSlug && product ? `<a class="review-product" href="/product/${product.slug}">${escapeHtml(localized(product, 'name', lang))}</a>` : ''}<blockquote>${escapeHtml(r[`text_${lang}`])}</blockquote><cite>${escapeHtml(r.author)}<span>${escapeHtml(r.petTag)}</span></cite>${r.date ? `<time datetime="${escapeHtml(r.date)}">${escapeHtml(r.date)}</time>` : ''}${photos.length ? `<div class="review-photos">${photos.map((p, i) => `<button type="button" data-review-photo="${escapeHtml(p)}" aria-label="${ui(lang).photo} ${i + 1} · ${escapeHtml(r.author)}"><img loading="lazy" src="${escapeHtml(p)}" alt="${escapeHtml(r.author)} · ${i + 1}" width="96" height="96"></button>`).join('')}</div>` : ''}</article>`;
@@ -104,7 +111,7 @@ export function bindReviewPhotos(root = document) {
 
 export function renderHeader(lang) {
   const t = ui(lang);
-  return `<a class="wordmark" href="/">KikiBuddy</a><nav class="site-nav" id="primary-navigation"><a href="/#collection" data-nav-target="collection">${t.collection}</a><a href="/#story" data-nav-target="story">${t.story}</a><a href="/#faq" data-nav-target="faq">${t.faq}</a></nav><div class="header-tools"><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="${t.menuOpen}"><span></span><span></span></button><div class="language" aria-label="Language"><button type="button" data-language="zh" aria-pressed="${lang === 'zh'}">中文</button><i aria-hidden="true"></i><button type="button" data-language="en" aria-pressed="${lang === 'en'}">EN</button></div></div>`;
+  return `<a class="wordmark" href="/">KikiBuddy</a><nav class="site-nav" id="primary-navigation"><a href="/#collection" data-nav-target="collection">${t.collection}</a><a href="/#story" data-nav-target="story">${t.story}</a><a href="/#faq" data-nav-target="faq">${t.faq}</a></nav><div class="header-tools"><a class="shop-nav" href="/shop.html" >${lang === 'zh' ? '我的商店' : 'My shop'}</a><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="${t.menuOpen}"><span></span><span></span></button><div class="language" aria-label="Language"><button type="button" data-language="zh" aria-pressed="${lang === 'zh'}">中文</button><i aria-hidden="true"></i><button type="button" data-language="en" aria-pressed="${lang === 'en'}">EN</button></div></div>`;
 }
 export function bindMobileNavigation(root = document) {
   const header = root.querySelector('.site-header');
@@ -127,5 +134,5 @@ export function bindMobileNavigation(root = document) {
 }
 export function renderFooter(lang) {
   const t = ui(lang);
-  return `<div class="wrap"><div class="footer-top"><a class="footer-mark serif" href="/">KikiBuddy</a><div class="footer-groups"><nav class="footer-links" aria-label="${t.care}"><a href="/#collection">${t.care}</a><a href="/#story">${t.story}</a><a href="/#faq">${t.faq}</a></nav><nav class="footer-links policy-links" aria-label="${t.policies}">${['privacy', 'returns', 'shipping', 'terms'].map(slug => { const p = policies.find(p => p.slug === slug); return `<a href="/policies/${slug}">${escapeHtml(localized(p, 'title', lang))}</a>`; }).join('')}</nav><div class="footer-contact"><span>${t.support}</span><a href="mailto:hello@kikibuddy.co">hello@kikibuddy.co</a></div></div></div><div class="footer-bottom"><span>© 2026 KikiBuddy. ${t.rights}</span><span>${t.footerNote}</span></div></div>`;
+  return `<div class="wrap"><div class="footer-top"><a class="footer-mark serif" href="/">KikiBuddy</a><div class="footer-groups"><nav class="footer-links" aria-label="${t.care}"><a href="/#collection">${t.care}</a><a href="/#story">${t.story}</a><a href="/#faq">${t.faq}</a></nav><nav class="footer-links policy-links" aria-label="${t.policies}">${['privacy', 'returns', 'shipping', 'terms'].map(slug => { const p = policies.find(p => p.slug === slug); return `<a href="/policies/${slug}">${escapeHtml(localized(p, 'title', lang))}</a>`; }).join('')}</nav><div class="footer-contact"><span>${t.support}</span><a href="mailto:2559972398@qq.com">2559972398@qq.com</a></div></div></div><div class="footer-bottom"><span>© 2026 KikiBuddy. ${t.rights}</span><span>${t.footerNote}</span></div></div>`;
 }

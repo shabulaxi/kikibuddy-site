@@ -35,7 +35,7 @@ test('five formal product pages work in source and static builds with unique rel
         await page.locator('h1').waitFor();
         assert.equal(await page.locator('h1').textContent(), names[i]);
         assert.equal(await page.locator('.detail-points li').count(), 3);
-        assert.equal(await page.locator('.purchase-control').first().getAttribute('href'), `/?inquiryProduct=${slug}#inquiry`);
+        assert.equal(await page.locator('.purchase-control').first().getAttribute('href'), `/shop.html?item=${slug}`);
         assert.equal(await page.locator('.review-summary').count(), 0);
         assert.equal(await page.locator('#related-products .product-card').count(), 4);
         assert.equal(await page.locator(`#related-products a[href="/product/${slug}"]`).count(), 0);
@@ -61,8 +61,8 @@ test('home links open real products and bundles link to the inquiry form', async
     assert.equal(await page.locator('#bundle-list .bundle-items li').count(), 5);
     assert.equal(await page.locator('#featured + #bundles + #collection').count(), 1);
     for (const slug of slugs) {
-      assert.equal(await page.locator(`#featured-list a[href="/product/${slug}"]`).count(), 1);
-      assert.equal(await page.locator(`#product-track a[href="/product/${slug}"]`).count(), 1);
+      assert.equal(await page.locator(`#featured-list a[href="/product/${slug}"]`).count(), 2);
+      assert.equal(await page.locator(`#product-track a[href="/product/${slug}"]`).count(), 2);
     }
     assert.equal(await page.locator('.review-summary').count(), 0);
     assert.equal(await page.locator('.review-empty').count(), 1);
@@ -138,20 +138,20 @@ test('four policy pages replace unresolved terms, switch language, and refresh o
         assert.equal((await page.goto(`${origin}/policies/${slug}/`)).status(), 200);
         await page.locator('[data-language="zh"]').click();
         const chinesePolicy = await page.locator('.policy-body').innerText();
-        assert.match(chinesePolicy, /待确认|待填写/);
+        assert.match(chinesePolicy, slug === 'privacy' ? /登录会话/ : /待确认|待填写/);
         assert.doesNotMatch(chinesePolicy, /\[[^\]]+\]|\{\{/);
         await page.locator('[data-language="en"]').click();
         const englishPolicy = await page.locator('.policy-body').innerText();
-        assert.match(englishPolicy, /to be confirmed|to be provided/i);
+        assert.match(englishPolicy, slug === 'privacy' ? /session cookie/i : /to be confirmed|to be provided/i);
         assert.doesNotMatch(englishPolicy, /\[[^\]]+\]|\{\{/);
         await page.reload();
         assert.equal(await page.locator('html').getAttribute('lang'), 'en');
         assert.equal(await page.locator('.site-footer a[href^="/policies/"]').count(), 4);
-        assert.equal(await page.locator('.site-footer a[href="mailto:hello@kikibuddy.co"]').textContent(), 'hello@kikibuddy.co');
+        assert.equal(await page.locator('.site-footer a[href="mailto:2559972398@qq.com"]').textContent(), '2559972398@qq.com');
         if (slug === 'privacy') {
-          assert.match(englishPolicy, /localStorage/);
-          assert.match(englishPolicy, /Netlify Forms/);
-          assert.match(englishPolicy, /no shopping cart, account login/i);
+          assert.match(englishPolicy, /language preference/);
+          assert.match(englishPolicy, /email notification/);
+          assert.match(englishPolicy, /carts and demo orders/i);
         }
         assert.equal(await page.locator('html').evaluate(e => e.scrollWidth <= innerWidth), true);
         await page.setViewportSize({ width: 375, height: 812 });
@@ -175,7 +175,7 @@ test('mobile detail puts video before text and keeps purchase controls at the vi
     assert.ok(bar.y + bar.height >= 811 && bar.y < 812);
     assert.equal(await page.locator('html').evaluate(e => e.scrollWidth <= innerWidth), true);
     await page.locator('[data-language="en"]').click();
-    assert.equal(await page.locator('.mobile-purchase a').textContent(), 'Inquire to buy');
+    assert.deepEqual(await page.locator('.mobile-purchase a').allTextContents(), ['Demo purchase', 'Inquire to buy']);
   } finally { await page.close(); }
 });
 
@@ -190,7 +190,7 @@ test('collection search and category filter combine and show localized empty sta
       await page.locator('#product-search').fill('Ear Rinse');
       assert.equal(await page.locator('#product-track .product-card').count(), 1);
       assert.match(await page.locator('#product-track h3').innerText(), /Pet Ear Rinse/i);
-      assert.equal(await page.locator('#product-track .product-card .purchase-control').getAttribute('href'), '/?inquiryProduct=ear-rinse#inquiry');
+      assert.equal(await page.locator('#product-track .product-card .purchase-control[href*="inquiryProduct"]').getAttribute('href'), '/?inquiryProduct=ear-rinse#inquiry');
       await page.locator('#product-search').fill('no matching product');
       assert.equal(await page.locator('#product-track .product-card').count(), 0);
       assert.equal(await page.locator('#product-empty').isVisible(), true);
@@ -202,14 +202,14 @@ test('collection search and category filter combine and show localized empty sta
   }
 });
 
-test('Netlify inquiry validates contact, submits with feedback, and preselects products at desktop and 375px', async () => {
+test('Shop inquiry validates contact, submits with feedback, and preselects products at desktop and 375px', async () => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
     const page = await browser.newPage({ locale: 'zh-CN', viewport, isMobile: viewport.width === 375, hasTouch: viewport.width === 375 });
     try {
       await page.goto(`${base}/?inquiryProduct=daily-care#inquiry`);
       const form = page.locator('#inquiry-form');
-      assert.equal(await form.getAttribute('data-netlify'), 'true');
-      assert.notEqual(await form.getAttribute('netlify'), null);
+      assert.equal(await form.getAttribute('action'), '/api/inquiry');
+      assert.equal(await form.getAttribute('method'), 'POST');
       await page.locator('#inquiry-product option[value="daily-care"]').waitFor({ state: 'attached' });
       assert.equal(await page.locator('#inquiry-product').inputValue(), 'daily-care');
       await page.locator('#inquiry-name').fill('Lin');
@@ -236,7 +236,7 @@ test('Netlify inquiry validates contact, submits with feedback, and preselects p
       assert.match(await page.locator('#inquiry-status').innerText(), /提交失败/);
       assert.equal(await page.locator('html').evaluate(e => e.scrollWidth <= innerWidth), true);
       await page.goto(`${base}/product/ear-rinse`);
-      await page.locator('.detail-purchase .purchase-control').click();
+      await page.locator('.detail-purchase a[href*="inquiryProduct"]').click();
       await page.waitForURL('**/?inquiryProduct=ear-rinse#inquiry');
       assert.equal(await page.locator('#inquiry-product').inputValue(), 'ear-rinse');
       assert.equal(await page.locator('html').evaluate(e => e.scrollWidth <= innerWidth), true);
@@ -252,7 +252,7 @@ test('all requested concept products have clickable detail pages in source and s
       await page.goto(origin);
       for (const slug of expected) {
         const link = page.locator(`#product-track a[href="/concept/${slug}"]`);
-        assert.equal(await link.count(), 1, `${slug} must have an entry point`);
+        assert.equal(await link.count(), 2, `${slug} must have media and text entry points`);
         assert.equal((await page.request.get(`${origin}/concept/${slug}`)).status(), 200);
       }
       await page.goto(`${origin}/concept/pet-raincoat`);

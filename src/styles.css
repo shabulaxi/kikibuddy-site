@@ -511,3 +511,29 @@ main [id] { scroll-margin-top: 96px; }
   .product-card .product-body { padding-inline: 18px; }
   .product-card .card-foot { align-items: start; }
 }
+
+.product-media-link { position:absolute; inset:0; z-index:2; }
+.product-media-link:focus-visible { outline:3px solid var(--bronze); outline-offset:-4px; }
+.product-tag { pointer-events:none; }
+.shop-nav { white-space:nowrap; font-size:var(--fs-small); }
+.shop-main { padding-block:112px 72px; max-width:1120px; }
+.shop-main h1 { font-size:clamp(36px,5vw,70px); }
+.shop-main h2 { margin:0 0 16px; font-size:28px; }
+.shop-main #notice { min-height:1.5em; color:var(--bronze); scroll-margin-top:100px; }
+.shop-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:20px; }
+.shop-panel { max-width:620px; border:1px solid var(--line); padding:clamp(18px,3vw,32px); background:var(--charcoal); scroll-margin-top:90px; }
+.shop-panel p { margin-block:8px 16px; }
+.shop-panel form,.shop-panel label,.shop-panel li { display:grid; gap:8px; }
+.shop-panel form { gap:16px; }
+.shop-panel input,.shop-panel select,.shop-panel textarea { color-scheme:dark; color:var(--paper); background:#171717; width:100%; border:1px solid #68645b; padding:10px; font:inherit; }
+.shop-panel button,.shop-session button { padding:9px 15px; min-height:42px; cursor:pointer; border:1px solid var(--bronze); background:transparent; color:var(--paper); }
+.shop-panel form > button,.shop-panel [data-action=checkout] { background:var(--bronze); color:#181510; }
+.shop-panel button:disabled { opacity:.45; }
+.shop-panel > button,.shop-session { margin-block:16px; }
+.shop-session { display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
+.shop-panel ul { list-style:none; padding:0; }
+.shop-panel li { border-bottom:1px solid var(--line); padding-block:12px; }
+.shop-panel small { color:var(--paper-dim); }
+.shop-panel textarea { min-height:82px; }
+.shop-page .site-header nav { justify-self:center; }
+@media(max-width:650px){.shop-page .site-header{display:flex;justify-content:space-between;gap:10px}.shop-nav{font-size:12px}.mobile-purchase .purchase-control{padding:8px;font-size:12px}}

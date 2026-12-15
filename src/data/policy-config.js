@@ -1,7 +1,7 @@
 // Fill each value with the complete phrase that belongs in the policy sentence.
 // Leave values blank until the operator confirms the business terms.
 export const policyConfig = {
-  serviceEmail: { zh: '', en: '' },
+  serviceEmail: { zh: '2559972398@qq.com', en: '2559972398@qq.com' },
   returnWindow: { zh: '', en: '' },
   qualityIssueReportWindow: { zh: '', en: '' },
   returnInspectionWindow: { zh: '', en: '' },

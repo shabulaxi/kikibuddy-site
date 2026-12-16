@@ -13,7 +13,7 @@ export function securityPanel(root,merchant=false,email){
  <label>新密码<input type="password" autocomplete="new-password" required minlength="${min}" maxlength="128" name="password" placeholder="至少 ${min} 位"></label>
  <label>确认新密码<input type="password" autocomplete="new-password" required maxlength="128" name="repeat"></label>
  <button class="gold">修改密码</button></form>
- <p role="status" id="change-status"></p></div>`;
+ <a href="/login.html?recover=1">忘记密码？通过邮箱重置</a><p role="status" id="change-status"></p></div>`;
  if(!merchant&&email)root.querySelector('#bound').textContent=email;
  const binding=root.querySelector('#binding');
  if(binding){

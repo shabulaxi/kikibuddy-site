@@ -67,7 +67,7 @@ function render(){
    ['profile',t('个人资料','Profile'),''],
    ['security',t('账户安全','Account security'),'']
   ];
-  main.innerHTML=heading(t('会员中心','Member center'))+`<div class="member-links">${links.map(([id,title,n])=>`<a href="#${id}">${title}<span>${n}　→</span></a>`).join('')}</div>`;
+  main.innerHTML=heading(t('会员中心','Member center'))+`<div class="member-links">${links.map(([id,title,n])=>`<a href="#${id}">${title}<span>${n}　→</span></a>`).join('')}<a href="/login.html?recover=1">${t('忘记密码','Forgot password?')}<span>→</span></a></div>`;
  }
  document.title=main.querySelector('h1').textContent+' · KikiBuddy';
 }

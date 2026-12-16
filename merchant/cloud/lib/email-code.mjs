@@ -56,7 +56,15 @@ export async function issueCode({scope,id,recipient,version,ip,store,mail}){
   try{
    await mail.transport.sendMail({from:mail.user,to:{address:recipient,name:''},subject:'KikiBuddy · '+title+'验证码',
     text:'你的'+title+'验证码为 '+code+'，10 分钟内有效。请勿向任何人提供此码。如果并非本人操作，请忽略此邮件。'});
-  }catch{fail(503,'邮件发送失败，请稍后重试。')}
+  }catch(error){
+   // A failed delivery must not leave a usable challenge or an artificial cooldown.
+   await update(store,index(scope,id),row=>row?.digest===digest?{sent:0,until:0,tries:5}:null);
+   if(error.code==='EAUTH'||error.responseCode===535)
+    fail(503,'发件邮箱授权验证失败，请联系网站管理员检查 SMTP 服务和授权码。');
+   if(['ETIMEDOUT','ECONNECTION','ESOCKET','EDNS'].includes(error.code))
+    fail(503,'网站暂时无法连接邮件服务器，请稍后再试。');
+   fail(503,'邮件未能发送，请确认邮箱可以收信或联系管理员。');
+  }
  }
  return {message:scope==='bind'?'验证码已发送，10 分钟内有效。':'如果账号已绑定邮箱，验证码将发往该邮箱，10 分钟内有效。'};
 }

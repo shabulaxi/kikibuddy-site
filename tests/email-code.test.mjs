@@ -96,3 +96,13 @@ test('only one worker claims queued notices and successful sends redact content'
  const item=(await store.get('shop-v1')).outbox[0];
  assert.equal(item.status,'sent');assert.equal(item.body,'');
 });
+
+test('SMTP rejection provides a safe error and permits retry after repair',async()=>{
+ const settings={scope:'customer',id:'uid:test',recipient:'customer@example.org',version:randomUUID(),ip:'auth-test',store:memory()};
+ const sendMail=async()=>{throw Object.assign(Error('private diagnostics'),{code:'EAUTH',responseCode:535})};
+ await assert.rejects(issueCode({...settings,mail:{transport:{sendMail}}}),e=>e.status===503&&e.message.includes('授权')&&!e.message.includes('private'));
+ const messages=[];
+ await issueCode({...settings,mail:{transport:{sendMail:async m=>messages.push(m)}}});
+ assert.equal(messages.length,1);
+ await assert.rejects(issueCode({...settings,mail:{transport:{sendMail}}}),{status:429});
+});

@@ -596,3 +596,8 @@ dialog.kb-cart{position:fixed;inset:0 0 0 auto;margin:0;padding:0;width:min(100v
 .entry #auth #send-code:enabled:hover{background:#c8a96a;color:#141310}
 .entry #auth #delivery-note:not(:empty){color:#e4c688;line-height:1.5}
 .market .security-panel h2:not(:first-child){margin-top:32px}
+
+.entry .login-options{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin:0 0 14px}
+.entry #auth .login-options .remember,.entry #auth .login-options [data-forgot]{margin:0;min-height:44px;display:inline-flex;align-items:center}
+.entry #auth .login-options [data-forgot]{margin-left:auto;color:#e4c688;text-underline-offset:5px}
+.market .security-panel a[href*="recover"]{display:inline-block;color:#dfbf85;text-decoration:underline;text-underline-offset:4px;padding:12px 0}

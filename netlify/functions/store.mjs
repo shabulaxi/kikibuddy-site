@@ -28,7 +28,7 @@ function restore(data) {
       if (!rows.length) continue;
       const columns = db.prepare('SELECT * FROM '+name+' LIMIT 0').columns().map(c=>c.name);
       const insert = db.prepare('INSERT INTO '+name+' VALUES('+columns.map(()=>'?').join(',')+')');
-      for (const row of rows) insert.run(...columns.map(k=>row[k]));
+      for (const row of rows) insert.run(...columns.map(k=>row[k]??null));
     }
   });
 }
@@ -85,7 +85,7 @@ async function run(request,context,store) {
       writeHead(code,h){ status=code; for(const [k,v] of Object.entries(h)) out.set(k,v); },
       end(value){ body=value; }
     },html,shopApi);
-    if (!anonymous && url.pathname!=='/api/email-code' && method==='POST' && url.pathname.startsWith('/api/') && status<300) {
+    if (!anonymous && !['/api/email-code','/api/bind-code'].includes(url.pathname) && method==='POST' && url.pathname.startsWith('/api/') && status<300) {
       const result=await store.setJSON('shop-v1',snapshot(),prior?{onlyIfMatch:prior.etag}:{onlyIfNew:true});
       if (!result.modified) continue;
     }

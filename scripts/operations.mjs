@@ -7,7 +7,7 @@ atomic(()=>{
    orders:{status:"TEXT DEFAULT 'paid'",address:"TEXT DEFAULT ''",tracking:"TEXT DEFAULT ''"},
    inquiries:{uid:'INTEGER',reply:"TEXT DEFAULT ''"},
    reviews:{reply:"TEXT DEFAULT ''"},
-   accounts:{recovery:'TEXT',disabled:'INTEGER DEFAULT 0',nickname:"TEXT DEFAULT ''"}
+   accounts:{bound_email:'TEXT',recovery:'TEXT',disabled:'INTEGER DEFAULT 0',nickname:"TEXT DEFAULT ''"}
  })){
    const present=db.prepare('PRAGMA table_info('+table+')').all();
    for(const [key,type] of Object.entries(columns))if(!present.some(c=>c.name===key))

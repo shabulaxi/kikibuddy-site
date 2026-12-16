@@ -46,7 +46,7 @@ function render(){
   main.innerHTML=heading(t('个人资料','Profile'))+`<div class="member-form"><form id="profile"><label>显示名称<input name="nickname" required value="${e(state.nickname)}"></label><button>更新昵称</button></form></div>`;
  }else if(tab==='security'){
   main.innerHTML=heading(t('账户安全','Account security'))+'<div class="member-form"></div>';
-  securityPanel(main.querySelector('.member-form'));
+  securityPanel(main.querySelector('.member-form'),false,state.recoveryEmail);
  }else if(tab==='address'){
   const editing=state.addresses.find(i=>i.id===Number(main.dataset.edit));
   main.innerHTML=heading(t('收货地址','Address book'))+`<div class="member-form">

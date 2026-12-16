@@ -40,10 +40,10 @@ function lines(uid) {
   return db.prepare('SELECT sku,qty FROM cart WHERE uid=? ORDER BY rowid').all(uid).map(({sku,qty})=>({sku,qty,unit:catalog.get(sku).cents,title:catalog.get(sku).name_zh,image:catalog.get(sku).image}));
 }
 function current(uid) {
-  const account=uid && db.prepare('SELECT email,nickname FROM accounts WHERE id=?').get(uid);
+  const account=uid && db.prepare('SELECT email,nickname,bound_email FROM accounts WHERE id=?').get(uid);
   if(!account) return {email:null,cart:[],orders:[]};
   const orders=db.prepare('SELECT * FROM orders WHERE uid=? ORDER BY rowid DESC').all(uid);
-  return {...member(uid),nickname:account.nickname,email:account.email, cart:lines(uid),orders:orders.map(o=>({...o,lines:JSON.parse(o.lines)}))};
+  return {...member(uid),recoveryEmail:account.bound_email||(mailbox(account.email)?account.email:null),nickname:account.nickname,email:account.email, cart:lines(uid),orders:orders.map(o=>({...o,lines:JSON.parse(o.lines)}))};
 }
 export async function shopApi(req,res,path) {
   const send = (status,data) => {
@@ -62,40 +62,47 @@ export async function shopApi(req,res,path) {
     if(req.headers.origin && new URL(req.headers.origin).host!==req.headers.host) fail(403,'Origin mismatch');
     rate(ip+':all',240);
     const data=await payload(req);
-    let backup;
     const cookie=(value,age)=>res.setHeader('Set-Cookie','kiki_session='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(hosted||process.env.KIKI_HTTPS==='1'?'; Secure':''));
-    if(path==='/api/email-code'){
-      const email=field(data,'email',254).toLowerCase();
-      if(!mailbox(email))fail(400,'请输入注册时使用的邮箱。用户名或手机号注册请使用恢复码。');
-      const account=db.prepare('SELECT hash FROM accounts WHERE email=? AND disabled=0').get(email);
-      return send(200,await issueCode({scope:'customer',id:email,recipient:email,version:account?.hash,ip,store:req.codeStore,mail:mailConfig()}));
-    }
-    if(path==='/api/recover'||path==='/api/recovery-key'){
+    if(path==='/api/bind-code'||path==='/api/bind-email'){
+      if(!uid)fail(401,'请重新登录');
       rate(ip+':auth',40);
-      if(path==='/api/recovery-key'){
-        const user=db.prepare('SELECT * FROM accounts WHERE id=?').get(uid);
-        const old=await scrypt(String(data.old),user.salt,64);
-        if(!timingSafeEqual(old,Buffer.from(user.hash,'hex')))fail(403,'原密码不正确');
-        const key=randomBytes(20).toString('hex');
-        if(!db.prepare('UPDATE accounts SET recovery=? WHERE id=? AND hash=?').run(digest(key),uid,user.hash).changes)fail(409,'请重新登录');
-        return send(200,{key});
-      }
-      const email=field(data,'email',254).toLowerCase(),raw=field(data,'key',80);
-      const target=db.prepare('SELECT id,hash,recovery FROM accounts WHERE email=? AND disabled=0').get(email);
-      const verified=data.method==='email'
-        ?await verifyCode({scope:'customer',id:email,version:target?.hash,code:raw,store:req.codeStore})
-        :target?.recovery===digest(raw);
-      if(!verified)fail(403,'账号或验证码、恢复码无效，请核对后重试');
+      const account=db.prepare('SELECT * FROM accounts WHERE id=? AND disabled=0').get(uid);
+      if(!account)fail(401,'请重新登录');
+      if(account.bound_email||mailbox(account.email))fail(409,'账号已关联邮箱');
+      const email=field(data,'email',254).toLowerCase();
+      if(!mailbox(email))fail(400,'请输入有效邮箱');
+      const old=await scrypt(String(data.old||''),account.salt,64);
+      if(!timingSafeEqual(old,Buffer.from(account.hash,'hex')))fail(403,'当前密码错误');
+      const checkAvailable=()=>{
+        if(db.prepare('SELECT id FROM accounts WHERE email=? OR bound_email=?').get(email,email))fail(409,'此邮箱已关联账号');
+      };
+      checkAvailable();
+      const challenge={scope:'bind',id:email,version:account.hash+':'+uid,store:req.codeStore};
+      if(path==='/api/bind-code')return send(200,await issueCode({...challenge,recipient:email,ip,mail:mailConfig()}));
+      if(!await verifyCode({...challenge,code:field(data,'code',8)}))fail(403,'验证码错误或已过期');
+      atomic(()=>{
+        checkAvailable();
+        if(!db.prepare('UPDATE accounts SET bound_email=? WHERE id=? AND hash=? AND bound_email IS NULL AND disabled=0').run(email,uid,account.hash).changes)fail(409,'账号状态已变更，请重新登录');
+      });
+      return send(200,{bound:true});
+    }
+    if(path==='/api/email-code'||path==='/api/recover'){
+      rate(ip+':auth',40);
+      const email=field(data,'email',254).toLowerCase();
+      const target=db.prepare('SELECT * FROM accounts WHERE (email=? OR bound_email=?) AND disabled=0').get(email,email);
+      const recipient=target?.bound_email||target?.email;
+      const challenge={scope:'customer',id:target?'uid:'+target.id:'unknown:'+email,version:mailbox(recipient)?target.hash:null,store:req.codeStore};
+      if(path==='/api/email-code')return send(200,await issueCode({...challenge,recipient,ip,mail:mailConfig()}));
+      if(data.method!=='email'||!await verifyCode({...challenge,code:field(data,'key',80)}))fail(403,'账号或验证码无效，请核对后重试');
       if(typeof data.password!=='string'||data.password.length<8||data.password.length>128)fail(400,'密码长度应为 8 至 128 位');
       const salt=randomBytes(16).toString('hex'),hash=await scrypt(data.password,salt,64);
       atomic(()=>{
         const account=db.prepare('SELECT id FROM accounts WHERE id=? AND hash=? AND recovery IS ? AND disabled=0').get(target.id,target.hash,target.recovery);
-        if(!account)fail(403,'账号或恢复码错误');
-        backup=randomBytes(20).toString('hex');
-        db.prepare('UPDATE accounts SET recovery=?,salt=?,hash=? WHERE id=?').run(digest(backup),salt,hash.toString('hex'),account.id);
+        if(!account)fail(403,'请重新获取验证码');
+        db.prepare('UPDATE accounts SET recovery=NULL,salt=?,hash=? WHERE id=?').run(salt,hash.toString('hex'),account.id);
         db.prepare('DELETE FROM sessions WHERE uid=?').run(account.id);
       });
-      return send(200,{reset:true,key:backup});
+      return send(200,{reset:true});
     } else if(['/api/register','/api/login'].includes(path)) {
       rate(ip+':auth',40);
       const email=field(data,'email',254).toLowerCase();
@@ -107,8 +114,8 @@ export async function shopApi(req,res,path) {
       const hash=await scrypt(password,salt,64);
       atomic(()=>{
         if(path==='/api/register') {
-          backup=randomBytes(20).toString('hex');
-          const r=db.prepare('INSERT OR IGNORE INTO accounts(email,hash,salt,recovery) VALUES(?,?,?,?)').run(email,hash.toString('hex'),salt,digest(backup));
+          if(db.prepare('SELECT id FROM accounts WHERE bound_email=?').get(email))fail(409,'该邮箱已关联账号');
+          const r=db.prepare('INSERT OR IGNORE INTO accounts(email,hash,salt) VALUES(?,?,?)').run(email,hash.toString('hex'),salt);
           if(!r.changes) fail(409,'账号已注册，请登录 / Please sign in');
           uid=Number(r.lastInsertRowid);
         } else {
@@ -178,13 +185,12 @@ export async function shopApi(req,res,path) {
         const salt=randomBytes(16).toString('hex');
         const hash=await scrypt(data.password,salt,64);
         atomic(()=>{
-          backup=randomBytes(20).toString('hex');
-          if(!db.prepare('UPDATE accounts SET recovery=?,salt=?,hash=? WHERE id=? AND hash=?').run(digest(backup),salt,hash.toString('hex'),uid,account.hash).changes)fail(409,'请重新登录');
+          if(!db.prepare('UPDATE accounts SET recovery=NULL,salt=?,hash=? WHERE id=? AND hash=?').run(salt,hash.toString('hex'),uid,account.hash).changes)fail(409,'请重新登录');
           db.prepare('DELETE FROM sessions WHERE uid=? AND token<>?').run(uid,sid);
         });
       } else operate(path,uid,data);
     }
-    send(200,{...current(uid),key:backup}); if(!hosted) void deliverMail().catch(console.error);
+    send(200,{...current(uid)}); if(!hosted) void deliverMail().catch(console.error);
   } catch(err) {
     if(!err.status) console.error('Shop API error',err.code || err.name);
     send(err.status||500,{error:err.status?err.message:'服务暂时不可用 / Service unavailable'});

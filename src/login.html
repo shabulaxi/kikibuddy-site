@@ -3,5 +3,5 @@
 <main><form id="auth" method="post" action="/api/login"><small>KIKIBUDDY　 /　 MEMBERS</small><h1>欢迎回来</h1>
 <label>账号<input autocomplete="username" name="email" placeholder="用户名、手机号或邮箱" required maxlength="254"></label>
 <label>密码<span class="secret"><input type="password" name="password" autocomplete="current-password" placeholder="请输入密码" minlength="8" maxlength="128" required><button type="button" id="show">显示</button></span></label>
-<div id="confirm" hidden><label>确认密码<input name="repeat" autocomplete="new-password" type="password" placeholder="再次输入密码"></label><p>用户名以字母或中文开头，共 3–32 位。密码至少 8 位。</p></div>
+<div id="confirm" hidden><label>确认密码<input name="repeat" autocomplete="new-password" type="password" placeholder="再次输入密码"></label><p>用户名以字母或中文开头，共 3–32 位。密码至少 8 位。使用用户名或手机号注册后，请在会员中心的账户安全中绑定找回密码邮箱。</p></div>
 <label class="remember"><input type="checkbox" name="remember"> 保持登录 7 天</label><a data-forgot href="?recover=1">忘记密码</a><p role="alert"></p><button disabled class="gold">登录</button><button id="switch" disabled type="button">没有账号？立即注册</button></form></main><script type="module" src="/login.js"></script></body></html>

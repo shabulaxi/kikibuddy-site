@@ -35,7 +35,7 @@ const index=(scope,id)=>'reset/'+hash(scope+'|'+id);
 const proof=(scope,id,version,until,code)=>createHmac('sha256',version).update([scope,id,until,code].join('|')).digest('hex');
 
 export async function issueCode({scope,id,recipient,version,ip,store,mail}){
- if(!mail)fail(503,'邮箱服务尚未配置，请使用一次性恢复码。');
+ if(!mail)fail(503,'邮箱服务尚未配置，请联系管理员。');
  const now=Date.now();
  const allowed=await update(store,'reset-rate/'+hash(scope+'|'+ip),row=>{
   if(!row||row.until<=now)return {n:1,until:now+600000};
@@ -52,13 +52,13 @@ export async function issueCode({scope,id,recipient,version,ip,store,mail}){
  });
  if(!reserved)fail(429,'请等待 60 秒再获取验证码。');
  if(version&&mailbox(recipient)){
-  const title=scope==='customer'?'顾客商城':'商家后台';
+  const title=scope==='bind'?'绑定邮箱':scope==='customer'?'顾客商城':'商家后台';
   try{
-   await mail.transport.sendMail({from:mail.user,to:{address:recipient,name:''},subject:'KikiBuddy · '+title+'找回密码',
+   await mail.transport.sendMail({from:mail.user,to:{address:recipient,name:''},subject:'KikiBuddy · '+title+'验证码',
     text:'你的'+title+'验证码为 '+code+'，10 分钟内有效。请勿向任何人提供此码。如果并非本人操作，请忽略此邮件。'});
-  }catch{fail(503,'邮件发送失败，请稍后重试或使用恢复码。')}
+  }catch{fail(503,'邮件发送失败，请稍后重试。')}
  }
- return {message:'如果账号已绑定邮箱，验证码将发往该邮箱，10 分钟内有效。'};
+ return {message:scope==='bind'?'验证码已发送，10 分钟内有效。':'如果账号已绑定邮箱，验证码将发往该邮箱，10 分钟内有效。'};
 }
 
 export async function verifyCode({scope,id,version,store,code}){
@@ -68,7 +68,7 @@ export async function verifyCode({scope,id,version,store,code}){
   if(!row||row.until<=Date.now()||row.tries>=5)return null;
   const digest=proof(scope,id,version,row.until,code);
   valid=timingSafeEqual(Buffer.from(digest),Buffer.from(row.digest));
-  return {...row,tries:row.tries+1};
+  return {...row,tries:valid?5:row.tries+1};
  });
  // The reset also conditionally replaces the credential. A fresh password hash invalidates this proof.
  return committed&&valid;

@@ -1,4 +1,4 @@
-import {recover,registered} from './recovery.js';
+import {recover} from './recovery.js';
 if(!recover()){
 const form=document.querySelector('#auth'), password=form.elements.password;
 const message=form.querySelector('[role=alert]');
@@ -30,7 +30,7 @@ form.onsubmit=async ev=>{
   const target=new URL(new URLSearchParams(location.search).get('next')||'/',location.origin);
 
   const next=target.origin===location.origin?target.href:'/';
-  if(data.key)return registered(data.key,next);
+
   location.replace(next);
  }catch{message.textContent='连接失败，请稍后再试'}finally{button.disabled=false}
 };

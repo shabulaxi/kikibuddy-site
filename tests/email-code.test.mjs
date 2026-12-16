@@ -49,6 +49,25 @@ test('customer and merchant email reset require separate single-use codes',async
   assert.equal((await call(merchant,'recover',data)).status,403);
   assert.equal((await call(merchant,'login',{email:data.email,password:data.password})).status,200);
  }
+ for(const login of ['member123','13800001111']){
+  const password=randomUUID(),recipient=login+'@example.org';
+  const signup=await call(false,'register',{email:login,password});
+  const cookie=signup.headers.get('set-cookie').split(';')[0];
+  const bind=(action,data)=>handle(new Request('https://shop.example/api/'+action,{method:'POST',headers:{origin:'https://shop.example',cookie,'content-type':'application/json'},body:JSON.stringify({email:recipient,old:password,...data})}),{ip:'bind'},shop);
+  assert.equal((await bind('bind-code',{old:'wrong'})).status,403);
+  assert.equal((await bind('bind-code',{})).status,200);
+  assert.equal(messages.at(-1).to.address,recipient);
+  const code=messages.at(-1).text.match(/\d{8}/)[0];
+  assert.equal((await bind('bind-email',{code})).status,200);
+  assert.equal((await bind('bind-email',{code})).status,409);
+  assert.equal((await call(false,'email-code',{email:login,recipient:ownerMailbox})).status,200);
+  assert.equal(messages.at(-1).to.address,recipient);
+  const key=messages.at(-1).text.match(/\d{8}/)[0];
+  const data={email:login,method:'email',key,password:randomUUID()};
+  assert.equal((await call(false,'recover',data)).status,200);
+  assert.equal((await call(false,'login',{email:login,password:data.password})).status,200);
+ }
+
 });
 
 test('expired, over-budget and wrong-scope challenges fail closed',async t=>{

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import nodemailer from 'nodemailer';
+import {smtp} from '../merchant/cloud/lib/email-code.mjs';
 
 export const recipient = '2559972398@qq.com';
 export const hosted = !!process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.KIKI_CLOUD === '1';
@@ -32,19 +32,12 @@ export function queueMail(subject, body) {
   db.prepare('INSERT INTO outbox(subject,body) VALUES(?,?)').run(subject,body);
 }
 const envPath = fileURLToPath(new URL('../.env', import.meta.url));
-function mailConfig() {
+export function mailConfig() {
   let saved = {};
   try { saved = parseEnv(readFileSync(envPath,'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   const config = { ...saved, ...process.env };
-  if (!config.SMTP_PASS) return null;
-  const user = config.SMTP_USER || recipient;
-  const port = Number(config.SMTP_PORT || 465);
-  const transport = nodemailer.createTransport({
-    host: config.SMTP_HOST || 'smtp.qq.com', port, secure: port === 465 || config.SMTP_SECURE === 'true',
-    requireTLS: true, auth: {user, pass:config.SMTP_PASS}, connectionTimeout:12000, socketTimeout:30000
-  });
-  return { user,transport };
+  return smtp(config);
 }
 let active = false;
 export async function deliverMail() {

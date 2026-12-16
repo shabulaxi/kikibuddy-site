@@ -1,7 +1,8 @@
+import {issueCode,verifyCode,mailbox} from '../merchant/cloud/lib/email-code.mjs';
 import {member,place,operate} from './operations.mjs';
 import { randomBytes, createHash, timingSafeEqual, scrypt as derive } from 'node:crypto';
 import { promisify } from 'node:util';
-import { db, atomic, queueMail, deliverMail, hosted } from './shop-db.mjs';
+import { db, atomic, queueMail, deliverMail, hosted, mailConfig } from './shop-db.mjs';
 import { money } from '../src/data/demo-prices.js';
 
 import { inventory, goods } from './catalog.mjs';
@@ -63,6 +64,12 @@ export async function shopApi(req,res,path) {
     const data=await payload(req);
     let backup;
     const cookie=(value,age)=>res.setHeader('Set-Cookie','kiki_session='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(hosted||process.env.KIKI_HTTPS==='1'?'; Secure':''));
+    if(path==='/api/email-code'){
+      const email=field(data,'email',254).toLowerCase();
+      if(!mailbox(email))fail(400,'请输入注册时使用的邮箱。用户名或手机号注册请使用恢复码。');
+      const account=db.prepare('SELECT hash FROM accounts WHERE email=? AND disabled=0').get(email);
+      return send(200,await issueCode({scope:'customer',id:email,recipient:email,version:account?.hash,ip,store:req.codeStore,mail:mailConfig()}));
+    }
     if(path==='/api/recover'||path==='/api/recovery-key'){
       rate(ip+':auth',40);
       if(path==='/api/recovery-key'){
@@ -73,11 +80,16 @@ export async function shopApi(req,res,path) {
         if(!db.prepare('UPDATE accounts SET recovery=? WHERE id=? AND hash=?').run(digest(key),uid,user.hash).changes)fail(409,'请重新登录');
         return send(200,{key});
       }
-      const email=field(data,'email',254).toLowerCase(),key=digest(field(data,'key',80));
+      const email=field(data,'email',254).toLowerCase(),raw=field(data,'key',80);
+      const target=db.prepare('SELECT id,hash,recovery FROM accounts WHERE email=? AND disabled=0').get(email);
+      const verified=data.method==='email'
+        ?await verifyCode({scope:'customer',id:email,version:target?.hash,code:raw,store:req.codeStore})
+        :target?.recovery===digest(raw);
+      if(!verified)fail(403,'账号或验证码、恢复码无效，请核对后重试');
       if(typeof data.password!=='string'||data.password.length<8||data.password.length>128)fail(400,'密码长度应为 8 至 128 位');
       const salt=randomBytes(16).toString('hex'),hash=await scrypt(data.password,salt,64);
       atomic(()=>{
-        const account=db.prepare('SELECT id FROM accounts WHERE email=? AND recovery=? AND disabled=0').get(email,key);
+        const account=db.prepare('SELECT id FROM accounts WHERE id=? AND hash=? AND recovery IS ? AND disabled=0').get(target.id,target.hash,target.recovery);
         if(!account)fail(403,'账号或恢复码错误');
         backup=randomBytes(20).toString('hex');
         db.prepare('UPDATE accounts SET recovery=?,salt=?,hash=? WHERE id=?').run(digest(backup),salt,hash.toString('hex'),account.id);

@@ -51,11 +51,11 @@ async function run(request,context,store) {
   if(bridge && (method!=='POST'||!authorized(request,bytes)))return new Response('Not found',{status:404});
   if (bytes.length>(bridge?4200000:12000)) return Response.json({error:'表单过长'},{status:413});
   const headers = {...Object.fromEntries(request.headers),host:url.host};
-  const anonymous = !bridge && !headers.cookie?.includes('kiki_session=') && !['/api/register','/api/recover','/api/login'].includes(url.pathname);
+  const anonymous = !bridge && !headers.cookie?.includes('kiki_session=') && !['/api/register','/api/email-code','/api/recover','/api/login'].includes(url.pathname);
   for (let i=0;i<3;i++) {
     const prior = anonymous ? null : await store.getWithMetadata('shop-v1',{type:'json'});
     restore(prior ? prior.data : seed);
-    const req = Object.assign(Readable.from([bytes]),{url:url.pathname+url.search,method,headers,socket:{remoteAddress:context.ip}});
+    const req = Object.assign(Readable.from([bytes]),{url:url.pathname+url.search,method,headers,codeStore:store,socket:{remoteAddress:context.ip}});
     const out = new Headers();
     let status=200, body;
     out.set('Cache-Control','private, no-store');
@@ -85,7 +85,7 @@ async function run(request,context,store) {
       writeHead(code,h){ status=code; for(const [k,v] of Object.entries(h)) out.set(k,v); },
       end(value){ body=value; }
     },html,shopApi);
-    if (!anonymous && method==='POST' && url.pathname.startsWith('/api/') && status<300) {
+    if (!anonymous && url.pathname!=='/api/email-code' && method==='POST' && url.pathname.startsWith('/api/') && status<300) {
       const result=await store.setJSON('shop-v1',snapshot(),prior?{onlyIfMatch:prior.etag}:{onlyIfNew:true});
       if (!result.modified) continue;
     }

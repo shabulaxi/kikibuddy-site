@@ -1,3 +1,4 @@
+import {issueCode,verifyCode,ownerMailbox,smtp} from '../lib/email-code.mjs';
 import {promisify} from 'node:util';
 import {scrypt} from 'node:crypto';
 const derive=promisify(scrypt);
@@ -26,6 +27,14 @@ export async function office(req,context,sessions,send=fetch){
  const version=digest(owner.hash);
  const session=sessionKey&&await sessions.get(sessionKey,{type:'json'});
  const signedIn=session?.expires>Date.now()&&session.version===version;
+ if(post&&path==='/api/email-code'){
+  const id=String((await req.json()).email||'').trim().toLowerCase();
+  if(id!=='admin')return error('请输入公网商家账号 admin',400);
+  try{
+   const result=await issueCode({scope:'merchant',id,recipient:ownerMailbox,version:owner.hash,ip:context.ip,store:sessions,mail:smtp()});
+   return Response.json(result,{headers});
+  }catch(err){if(err.status)return error(err.message,err.status);throw err}
+ }
  if(post&&['/api/login','/api/password','/api/recover','/api/recovery-key'].includes(path)){
   const reset=path==='/api/recover',login=path==='/api/login';
   if(!reset&&!login&&!signedIn)return error('请重新登录',401);
@@ -40,10 +49,12 @@ export async function office(req,context,sessions,send=fetch){
   const hash=reset?digest(String(data.key||'').trim()):owner.salt?
     (await derive(String(supplied),owner.salt,64)).toString('hex'):digest(String(supplied));
   const expected=reset?owner.recovery:owner.hash;
-  const valid=expected&&hash.length===expected.length&&timingSafeEqual(Buffer.from(hash),Buffer.from(expected));
+  const valid=reset&&data.method==='email'?
+    await verifyCode({scope:'merchant',id:'admin',version:owner.hash,store:sessions,code:String(data.key||'').trim()}):
+    expected&&hash.length===expected.length&&timingSafeEqual(Buffer.from(hash),Buffer.from(expected));
   if(!valid||((reset||login)&&String(data.email).trim().toLowerCase()!=='admin')){
    await sessions.setJSON(bucket,{count:active?limit.count+1:1,until:active?limit.until:now+60000});
-   return error(reset?'商家账号或恢复码错误':login?'商家账号或密码错误':'原密码不正确',login?401:403);
+   return error(reset?'商家账号、验证码或恢复码错误':login?'商家账号或密码错误':'原密码不正确',login?401:403);
   }
   if(!login){
    const backup=randomBytes(20).toString('hex');

@@ -11,6 +11,7 @@
 
 [functions]
   node_bundler = "esbuild"
+  external_node_modules = ["nodemailer"]
   included_files = ["admin.html","admin.js"]
 
 [[redirects]]

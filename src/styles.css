@@ -586,3 +586,13 @@ dialog.kb-cart{position:fixed;inset:0 0 0 auto;margin:0;padding:0;width:min(100v
 .market .security-panel [role=status]{white-space:pre-wrap;overflow-wrap:anywhere}
 .market .security-panel h2{font-size:23px;margin-bottom:16px}
 @media(max-width:800px){.entry:has([name=key]) aside,.entry:has([name=backup]) aside{display:none}.entry #auth input:not([type=checkbox]){font-size:16px}}
+
+.entry .recovery-method{display:flex;padding:4px;border:1px solid #514632;border-radius:6px;gap:4px}
+.entry #auth .recovery-method button{flex:1;font-size:14px;min-height:42px;border-radius:3px}
+.entry #auth .recovery-method [aria-pressed=true]{background:#c8a96a;color:#141310}
+.entry .proof-field{display:flex;align-items:center;gap:10px}
+.entry .proof-field input{min-width:0;flex:1}
+.entry #send-code{white-space:nowrap;font-size:14px;padding:9px 0}
+.entry #send-code:disabled{opacity:.6}
+.entry #delivery-note:empty{display:none}
+.entry #delivery-note{color:#e0bd82}

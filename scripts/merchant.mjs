@@ -1,8 +1,9 @@
+import {issueCode,verifyCode,ownerMailbox} from '../merchant/cloud/lib/email-code.mjs';
 import {createServer} from 'node:http';
 import {createHash,randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
 import {readFile} from 'node:fs/promises';
-import {db,atomic} from './shop-db.mjs';
+import {db,atomic,mailConfig} from './shop-db.mjs';
 import {save} from './catalog.mjs';
 import {operate,backoffice} from './operations.mjs';
 import './staff.mjs';
@@ -43,6 +44,12 @@ const server=createServer(async(req,res)=>{
   const staff=db.prepare('SELECT staff_id FROM staff_sessions WHERE digest=? AND expires>?').get(sid,Date.now());
   const cookie=(v,age)=>res.setHeader('Set-Cookie','kb_staff='+v+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+age);
   if(path==='/favicon.ico'){res.writeHead(204);return res.end()}
+  if(path==='/api/email-code'&&req.method==='POST'){
+   const data=await body(req,path);
+   const id=String(data.email||'').trim().toLowerCase();
+   const target=db.prepare('SELECT hash FROM staff WHERE login=?').get(id);
+   return send(200,await issueCode({scope:'local-staff',id,recipient:id==='admin'?ownerMailbox:id,version:target?.hash,ip:req.socket.remoteAddress,mail:mailConfig()}));
+  }
   if(['/api/login','/api/password','/api/recover','/api/recovery-key'].includes(path)&&req.method==='POST'){
    const reset=path==='/api/recover',login=path==='/api/login';
    if(!reset&&!login&&!staff)return send(401,{error:'请重新登录'});
@@ -52,8 +59,9 @@ const server=createServer(async(req,res)=>{
    const data=await body(req,path);
    const account=reset||login?db.prepare('SELECT * FROM staff WHERE login=?').get(String(data.email).trim().toLowerCase()):db.prepare('SELECT * FROM staff WHERE id=?').get(staff.staff_id);
    const hash=await derive(String(login?data.password:data.old),account?.salt||'unknown',64);
-   if(!account||(reset?account.recovery!==digest(String(data.key||'').trim()):!timingSafeEqual(hash,Buffer.from(account.hash,'hex'))))
-    return send(login?401:403,{error:reset?'商家账号或恢复码错误':login?'商家账号或密码错误':'原密码不正确'});
+   const validReset=reset&&(data.method==='email'?await verifyCode({scope:'local-staff',id:account?.login,version:account?.hash,code:String(data.key||'').trim()}):account?.recovery===digest(String(data.key||'').trim()));
+   if(!account||(reset?!validReset:!timingSafeEqual(hash,Buffer.from(account.hash,'hex'))))
+    return send(login?401:403,{error:reset?'商家账号、验证码或恢复码错误':login?'商家账号或密码错误':'原密码不正确'});
    if(!login){
     const backup=randomBytes(20).toString('hex');
     const change=path!=='/api/recovery-key';

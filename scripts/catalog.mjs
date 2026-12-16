@@ -74,7 +74,7 @@ export function gate(req,res,staticHandler,api){
  if(/^\/(?:api\/)?admin(?:[./]|$)/i.test(path))return reply('text/plain','Not found',404);
  if(path==='/favicon.ico')return reply('image/x-icon','',204);
  if(path.startsWith('/api/')){
-   if(!user&&!['/api/login','/api/register','/api/recover'].includes(path))return reply('application/json','{"error":"请重新登录"}',401);
+   if(!user&&!['/api/login','/api/register','/api/email-code','/api/recover'].includes(path))return reply('application/json','{"error":"请重新登录"}',401);
    return api(req,res,path);
  }
  if(['/login.html','/login.js','/recovery.js','/market.css','/styles.css','/assets/8c05addb232f7fd9.webp'].includes(path)||/^\/fonts\/[\w.-]+\.woff2$/.test(path))return staticHandler(req,res);

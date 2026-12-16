@@ -73,7 +73,7 @@ async function render(){
  if(tab==='goods')return `<div class="line"><img src="${p.image}"><div>${e(p.name_zh)}<p>${money(p.cents)} · 库存 ${p.stock} · ${p.active?'上架中':'已下架'}</p></div><a href="#edit/${p.slug}">编辑 ↗</a></div>`;
  if(tab==='orders')return orderCard(p);
  if(tab==='logs')return `<div class="order">${p.created} UTC　#${p.uid}　${e(p.action)}　${e(p.target)}</div>`;
- if(tab==='mail')return `<div class="order">${e(p.subject)}　${e(p.status)} · 尝试 ${p.attempts} 次</div>`;
+ if(tab==='mail')return `<div class="order">${e(p.subject)}　${e(({queued:'排队中',retry:'等待重试',sent:'已发送',failed:'发送失败'})[p.status]||p.status)} · 尝试 ${p.attempts} 次</div>`;
  if(tab==='users')return `<div class="line"><span>#${p.id}　${e(p.email)}　${e(p.nickname)}</span>${p.admin?'管理员':`<button class="op" data-user="${p.id}" data-disable="${p.disabled?0:1}">${p.disabled?'启用':'停用'}</button>`}</div>`;
  return `<div class="order">${e(p.sku)} · ${p.rating?p.rating+'/5':e(p.name)+'　'+e(p.contact)}<p>${e(p.message)}</p><form data-task="reply" data-id="${p.id}" data-kind="${tab}"><textarea name="reply" required maxlength="1500" placeholder="回复顾客">${e(p.reply)}</textarea><button class="op">${p.reply?'更新回复':'发送回复'}</button></form>${p.rating?`<span>${({pending:'待审核',approved:'已公开',rejected:'已隐藏'})[p.status]}　</span><button data-status="approved" data-id="${p.id}">通过</button>　<button data-status="rejected" data-id="${p.id}">隐藏</button>`:''}</div>`;
  }).join('')||'<p>暂无记录</p>'}`;

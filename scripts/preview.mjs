@@ -1,3 +1,4 @@
+import {listenError} from './listen-error.mjs';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { stat, realpath } from 'node:fs/promises';
@@ -71,6 +72,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     : createHandler(resolve(project, 'src'), resolve(project, 'public'));
   const { gate } = await import('./catalog.mjs');
   const server = createServer((req,res)=>gate(req,res,staticHandler,shopApi));
-  server.on('error', error => { console.error(error.code === 'EADDRINUSE' ? `Port ${port} is in use. Stop the other preview or set PORT.` : error.message); process.exitCode = 1; });
+  server.on('error', error => listenError(error, port));
   server.listen(port, process.env.KIKI_HOST || '127.0.0.1', () => { console.log(`\n  KikiBuddy ${production ? 'build' : 'source'} preview\n\n  Local: http://localhost:${server.address().port}/\n`); });
 }

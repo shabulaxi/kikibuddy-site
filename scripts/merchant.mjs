@@ -1,3 +1,4 @@
+import {listenError} from './listen-error.mjs';
 import {issueCode,verifyCode,ownerMailbox} from '../merchant/cloud/lib/email-code.mjs';
 import {createServer} from 'node:http';
 import {createHash,randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
@@ -116,4 +117,5 @@ const server=createServer(async(req,res)=>{
   send(err.status||400,{error:err.status?err.message:'请求失败，请检查数据'});
  }
 });
+server.on('error', error => listenError(error, port, true));
 server.listen(port,host,()=>console.log('KikiBuddy 商家工作台 http://'+host+':'+server.address().port+'/'));
